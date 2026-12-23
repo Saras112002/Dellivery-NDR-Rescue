@@ -1,6 +1,10 @@
-# TMS sandbox notes (learned by calling it, 22 Dec 2026)
+# TMS sandbox notes (learned by calling it, 22 and 23 Dec 2026)
 
 Base URL: `https://d2fx6o52qv8n2b.cloudfront.net`. The pack's README listed `d1koyi9gmfyw6w.cloudfront.net`, which didn't load; that conflict is noted in discovery.md.
+
+The 23 Dec findings come from practice calls against **our own** tenant only (decision C8 in `docs/decisions.md`).
+They created 5 test NDRs named "Test Probe" in our tenant (AWBs `DLVSDF15E307`, `DLVSEB912A8E`,
+`DLVS784BD4F6`, `DLVS073D6E1A`, `DLVS43AF6E36`), so our tenant now has 2,005 NDRs.
 
 ## Create a key
 `POST /v1/sandbox/tenants` with `{"name": "..."}` returns:
@@ -15,10 +19,14 @@ Each tenant gets its own copy of the 2,000 NDR events. Use the key as `Authoriza
 { "data": [ <ndr>, ... ], "page": 1, "per_page": 2, "total": 2000, "next_page": 2 }
 ```
 - `next_page` is null on the last page.
-- At 50 per page, a full read is 40 pages. At 30 requests a minute, that takes more than a minute, so the poller must pace itself.
+- **Default `per_page` is 50.**
+- At 50 per page, a full read is 40+ pages. At 30 requests a minute, that takes more than a minute, so the poller must pace itself.
 - An NDR record has the same fields as `ndr_events.jsonl`: `ndr_id, awb, brand, reason_code, courier_remark, attempt_no, attempted_at, payment_mode, cod_amount, customer{name, phone, preferred_language}, address{line1, city, pincode}, items[]`.
-- There is no status field on the record itself; use the `status` query filter.
+- The record has no status field in a normal list, but **filtering by `awb=` adds `"status": "open"`** to the record.
 - `attempted_at` is shifted to recent dates in each tenant.
+- **Order: oldest first, NOT newest first.** The original 2,000 come first (by `ndr_id`); newly created NDRs appear **at the end of the last page**.
+- **What moves an NDR to `status=closed`:** a scheduled re-attempt and RTO. Address update, prepaid (pending) and **opt-out stay `open`**. Because closed NDRs drop out of the open list, page positions shift, so "the last page I saw" is not stable.
+- **Consequence for the poller:** new NDRs are found by reading from the **last** page backwards until a page holds only NDRs we have already seen. Opt-outs stay in the open list, so the poller must check our own opt-out table.
 
 ## Get one shipment
 `GET /v1/shipments/{awb}` returns:
@@ -26,22 +34,66 @@ Each tenant gets its own copy of the 2,000 NDR events. Use the key as `Authoriza
 {
   "awb": "...", "brand": "...", "status": "NDR",
   "payment_mode": "COD", "cod_amount": 399,
-  "address": { "line1": "...", "city": "...", "pincode": "..." },
+  "address": { "line1": "...", "landmark": "...", "city": "...", "pincode": "..." },
   "next_attempt": null,
   "opted_out": false,
+  "payment_link": "...",
   "timeline": [ { "at": "...", "event": "DELIVERY_FAILED", "detail": "CUSTOMER_NOT_REACHABLE" } ]
 }
 ```
-**Use this to check a write before retrying.** After an unclear write, look at `next_attempt` (reattempt), `address` (address update), `payment_mode` (prepaid), `status` (RTO), `opted_out` (opt-out) and the new `timeline` entries.
+`landmark` appears only after an address update; `payment_link` only after a switch to prepaid.
+
+## Writes: what each one returns and how to tell it applied
+Every successful write returns **200** with a short shipment summary:
+`{ awb, status, next_attempt, address, payment_mode, payment_link, opted_out }`.
+
+| Write | Field that proves it applied | Status after | Timeline event (detail) |
+|---|---|---|---|
+| `reattempt` | `next_attempt == {"date", "slot"}` | `REATTEMPT_SCHEDULED` | `REATTEMPT_SCHEDULED` ("2026-12-24 evening: <note>") |
+| `address` | `address` has our `line1`, `landmark`, `pincode` | `NDR` (unchanged) | `ADDRESS_UPDATED` ("<line1>, <pincode>") |
+| `payment-mode` `{"mode":"prepaid"}` | `payment_mode == "PREPAID_PENDING"` (**not** "prepaid"), `payment_link` set | `NDR` (unchanged) | `PAYMENT_LINK_SENT` (the link) |
+| `rto` | `status == "RTO_CONFIRMED"` | `RTO_CONFIRMED` | `RTO_CONFIRMED` (the reason) |
+| `opt-out` | `opted_out == true` | `NDR` (unchanged) | `CUSTOMER_OPTED_OUT` ("") |
+
+## Idempotency-Key behaviour
+- **The same key with the same body:** 200, the original result again, **no** new timeline entry. Duplicates are prevented.
+- **The same key with a different body:** 200 with the **original** result. The new body is silently ignored: no error, no 409, and no header saying it was a replay. This is why our key includes the write's content (decision C5); without it, a changed choice would be silently dropped.
+- **No key at all:** the write is accepted (200). The TMS does not require the header, so we must always send it ourselves.
+- We have not seen a 409. Decision C3 still treats one as "check the shipment".
+- How long keys are remembered is still unknown.
+
+## Validation and errors
+Error body format, for every error seen: `{"error": {"code": "...", "message": "..."}}`.
+
+| Status | Code | When |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | missing or invalid API key |
+| 404 | `NOT_FOUND` | unknown AWB |
+| 422 | `BAD_DATE` | re-attempt date outside the window: "date must be between 2026-12-23 and 2026-12-26" (today to 3 days ahead) |
+| 422 | `BAD_SLOT` | slot not morning, afternoon or evening |
+| 422 | `BAD_PINCODE` | "pincode must be 6 digits" |
+| 422 | `NOT_SERVICEABLE` | address write to a valid but unserviceable pincode |
+| 500 | `INTERNAL` | "Upstream timeout": random, seen 2 times in about 50 calls, on reads too |
+
+- Validation errors are **422**, not 400. They are real answers: never retry them.
+- The date window matched "today to 3 days ahead" at 23:10 IST on 23 Dec (UTC was the same date then). **Not yet checked:** whether the TMS rejects a Sunday inside the window. Sunday 27 Dec was also outside the window, so both reasons applied. Test this from Thu 24 Dec, when the 27th is inside the window.
+- No rate-limit headers appear on normal replies.
+
+## Danger: the TMS does not protect finished shipments
+A re-attempt on a shipment that was already `RTO_CONFIRMED` was **accepted** and flipped it back to `REATTEMPT_SCHEDULED`. The TMS does not stop contradicting writes, so **our code must**: no write after a final outcome (RTO, opt-out) in that conversation, and one confirmed outcome per conversation.
 
 ## Pincode check
 `GET /v1/pincodes/{pincode}` returns `{ "pincode": "...", "valid": bool, "serviceable": bool }`.
-- `400013` gives `valid: true, serviceable: true`.
-- `41102` gives `valid: false, serviceable: false`.
-- These are two separate checks. A pincode can be **valid but not serviceable**, and the reply to the customer should differ: "that pincode looks wrong" versus "we don't deliver there; the desk will contact you". (We haven't seen a valid-but-unserviceable case yet.)
+- `valid` looks like a **6-digit format check only**: `000000` and `999999` are "valid".
+- **Valid but not serviceable is common:** `560001`, `600001`, `744101`, `194101`, `737101`, `999999`, `000000`.
+- Serviceable: `400013`. Not valid: `41102` (5 digits).
+- The address write itself also rejects these (`BAD_PINCODE`, `NOT_SERVICEABLE`). We still check first so we can ask the customer again **before** reading the address back for confirmation.
+
+## Sandbox test NDRs
+`POST /v1/sandbox/ndr` with `{"reason_code","language","customer_name"}` returns **201** with a full NDR record.
+The other fields are copied from a template: brand Wakefit, the same phone, address `108, Civil Lines, Mumbai 400013`, and a courier remark that may not match the reason. `attempted_at` is the time of creation.
 
 ## Still unknown
-- Error body format for 4xx and 5xx responses
-- The response to each write endpoint (reattempt, address, payment-mode, rto, opt-out)
-- What happens when a write repeats the same `Idempotency-Key`
-- The default `per_page` value
+- How long idempotency keys are remembered
+- Whether the TMS itself rejects a Sunday inside the window (test from 24 Dec)
+- Whether a 409 ever happens

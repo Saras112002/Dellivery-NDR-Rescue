@@ -51,19 +51,22 @@ Last updated: 23 December 2026.
 | C8 | Practice calls to **our own** sandbox to learn what the write replies look like; results go into `docs/tms-notes.md`. | Several unknowns in section D need a real answer. |
 | C9 | Reading and writing are both built in this round. | Time allows. |
 | C10 | Code keeps the short names from the courier's documentation (`TmsClient`, `awb`). | They match the documentation and the judges' endpoint names. |
+| C12 | **No contradicting writes:** one confirmed outcome per conversation, and no write after a final outcome (send back to brand, opt-out). Found 23 Dec. | The courier's system accepted a re-attempt on a shipment already being sent back, and flipped it back. It does not protect itself, so our code must. |
+| C13 | **The poller finds new failed deliveries by reading from the last page backwards** until a page holds only ones we have already seen. Found 23 Dec. | The list is oldest first, and finished shipments drop out of it, so page positions shift. |
 | C11 | **Assume the judges' tests share the 30-per-minute limit on their key. Use as few calls as possible per customer message:** one write, plus one shipment read only when the write is unclear. No "just in case" reads. The pincode check happens when the customer gives the pincode, not when they confirm. | Every call we make uses the judges' budget too. Our limiter cannot see their calls, so "too many requests" replies are handled as in C1. |
 
 ## D. Unknown (still to find out)
 
 | # | Question | How |
 |---|---|---|
-| D1 | Does the list return the newest failed deliveries first? | One practice call. |
-| D2 | What does each write reply look like? | Practice calls. |
-| D3 | What happens when a duplicate-protection key is repeated, and for how long is it remembered? | Practice calls. |
-| D4 | The exact status word after "send back to brand". | Practice calls. |
-| D5 | What an error reply looks like. | Practice calls. |
-| D6 | The default page size. | Practice calls. |
-| D7 | Is there a pincode that is valid but not deliverable? | Try several during practice. |
+| D1 | ~~Newest first?~~ **Answered 23 Dec: oldest first; new ones appear at the end of the last page.** | See `docs/tms-notes.md`. |
+| D2 | ~~Write replies?~~ **Answered: 200 with a short shipment summary.** | See `docs/tms-notes.md`. |
+| D3 | Repeated key: **answered: the original result comes back, even if the body differs (silently).** How long keys are remembered: **still unknown.** | Practice calls. |
+| D4 | ~~Status after "send back to brand"?~~ **Answered: `RTO_CONFIRMED`.** Prepaid shows `PREPAID_PENDING`. | See `docs/tms-notes.md`. |
+| D5 | ~~Error format?~~ **Answered: `{"error": {"code", "message"}}`; validation errors are 422.** | See `docs/tms-notes.md`. |
+| D6 | ~~Default page size?~~ **Answered: 50.** | |
+| D7 | ~~Valid but not deliverable?~~ **Answered: yes, common (for example 560001).** | See `docs/tms-notes.md`. |
+| D10 | Does the courier's system itself reject a Sunday inside the 3-day window? | Practice call from Thursday 24 December. |
 | D8 | Do the judges allow 30 seconds per request? | **Assumed.** |
 | D9 | How do the judges test "no reply", given their endpoint waits for each answer? | Not stated. **Assumption** to note in the architecture document. |
 
