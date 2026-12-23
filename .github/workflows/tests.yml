@@ -1,0 +1,27 @@
+# Runs every test on a fresh Linux machine whenever code is pushed to GitHub.
+# The result shows as a green tick or red cross next to each commit.
+# No secrets are needed: the tests never read .env.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m pytest -q
