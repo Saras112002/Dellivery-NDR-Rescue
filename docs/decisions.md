@@ -53,6 +53,7 @@ Last updated: 23 December 2026.
 | C10 | Code keeps the short names from the courier's documentation (`TmsClient`, `awb`). | They match the documentation and the judges' endpoint names. |
 | C12 | **No contradicting writes:** one confirmed outcome per conversation, and no write after a final outcome (send back to brand, opt-out). Found 23 Dec. | The courier's system accepted a re-attempt on a shipment already being sent back, and flipped it back. It does not protect itself, so our code must. |
 | C13 | **The poller finds new failed deliveries by reading from the last page backwards** until a page holds only ones we have already seen. Found 23 Dec. | The list is oldest first, and finished shipments drop out of it, so page positions shift. |
+| C14 | **Run one copy of the app** (one server process, one worker). Found 23 Dec. | The rate limiter lives in the app's memory. A second program using the same key in the same minute got a real "too many requests" (429), because neither knew about the other's requests. |
 | C11 | **Assume the judges' tests share the 30-per-minute limit on their key. Use as few calls as possible per customer message:** one write, plus one shipment read only when the write is unclear. No "just in case" reads. The pincode check happens when the customer gives the pincode, not when they confirm. | Every call we make uses the judges' budget too. Our limiter cannot see their calls, so "too many requests" replies are handled as in C1. |
 
 ## D. Unknown (still to find out)
