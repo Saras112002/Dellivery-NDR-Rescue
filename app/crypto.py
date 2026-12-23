@@ -6,9 +6,18 @@ plain secret in the database.
 
 Never log the key, the decrypted value, or the encryption secret.
 """
+import hashlib
+
 from cryptography.fernet import Fernet
 
 from app.config import settings
+
+
+def fingerprint(api_key: str) -> str:
+    """One-way SHA-256 fingerprint of a TMS key: the same key always gives the same text,
+    but the key cannot be recovered from it. Used as shipments.tenant_ref, as the rate
+    limiter's key, and (first 8 characters) in logs."""
+    return hashlib.sha256(api_key.encode()).hexdigest()
 
 
 def _fernet(secret: str | None = None) -> Fernet:
