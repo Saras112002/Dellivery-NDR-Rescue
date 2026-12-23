@@ -8,6 +8,7 @@
 - Commit often with clear messages. The judges read the commit history, and the repo was created after 21 Dec.
 - Never commit secrets. Keep `.env` in `.gitignore` and keep `.env.example` current.
 - Keep `README.md`'s "AI usage log" up to date: what AI wrote, what I checked, what I changed.
+- Every build task is on the Notion board "Dellivery NDR Rescue: build tasks". When a task is finished (committed and tests pass), mark it **Done** there straight away; mark it **In progress** when starting it. New tasks that come up go on the board too.
 - I'm on Windows with Python 3.12.
 
 ## Deadline and scoring
