@@ -1,7 +1,20 @@
 """FastAPI entry point. Run locally with: uvicorn app.main:app --reload"""
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="Dellivery NDR Rescue")
+from app import models  # noqa: F401  (importing registers the tables on Base)
+from app.db import Base, engine
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create any missing tables at startup. No migrations: create_all never alters existing tables.
+    Base.metadata.create_all(engine)
+    yield
+
+
+app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
 
 
 @app.get("/health")
