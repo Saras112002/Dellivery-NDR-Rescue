@@ -84,9 +84,10 @@ The pack's README gives a different host, `d1koyi9gmfyw6w.cloudfront.net`, which
 
 ### TMS client rules (M2)
 - Use one client class, and **pass the API key per call**: the eval endpoints receive the judges' own `tms_api_key`.
-- Rate limiting: a token bucket of 30 per minute **per key**. Always honour `Retry-After`.
-- Retries: on 5xx, 429 and timeouts, use exponential backoff with jitter, up to about 5 tries.
-- Idempotency: the key is deterministic, e.g. `sha256(f"{awb}:{action}:{conversation_id}")`. The same logical write always uses the same key, including retries and restarts.
+- Rate limiting: a sliding window of 30 requests per 60 seconds **per key** (changed from a token bucket on 23 Dec; see `docs/decisions.md` C1). Always honour `Retry-After`.
+- Retries: on 5xx, 429 and timeouts, use exponential backoff with jitter, up to 3 tries, 8 s per try, 25 s budget per call. A 409 on a repeated idempotency key means "check the shipment", not failure (`docs/decisions.md` B10, C3).
+- Idempotency: the key is deterministic and includes the write's content, e.g. `sha256(f"{awb}:{action}:{conversation_id}:{content}")` where content is date+slot or the address fields. The same logical write always uses the same key, including retries and restarts; a changed choice gets a new key (`docs/decisions.md` C5).
+- Fewest calls per message: one write, plus one shipment read only when the write is unclear. Assume the judges share the 30/min limit on their key (`docs/decisions.md` C11).
 - **Lost response trap:** the judges' TMS sometimes saves a write but loses the reply. On a timeout or 5xx for a write, retry with the **same** idempotency key. If it's still unclear, `GET /v1/shipments/{awb}` to see whether it already applied. Never double-book.
 
 ## Eval endpoints (names must match exactly; enabled by an env flag, e.g. `EVAL_HOOKS_ENABLED=true`)

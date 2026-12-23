@@ -1,0 +1,88 @@
+# Decisions log
+
+Every design decision so far, why it was made, and what is still unknown.
+Statuses: **Decided** (agreed), **Built** (in the code), **Unknown** (still to find out).
+Last updated: 23 December 2026.
+
+## A. Project setup (built)
+
+| # | Decision | Why |
+|---|---|---|
+| A1 | FastAPI, SQLAlchemy, httpx and pytest; Jinja templates with a little plain JavaScript; no React. | Boring, readable, and quick to explain. |
+| A2 | Exact package versions pinned in `requirements.txt`. | The live server installs exactly what was tested. |
+| A3 | Settings are read from `.env`; the invisible marker that Windows Notepad adds at the start of the file is handled. | The access key loads correctly on Windows. |
+| A4 | Secret settings print as `**********`. | Keys cannot leak through logs or error messages. |
+| A5 | Tables are created when the app starts; no migration tool. | Less code to explain. **Trade-off:** adding a column later means resetting the practice database. |
+| A6 | A shipment is unique by (fingerprint of the access key, tracking number). | Every access key has its own copy of the same 2,000 tracking numbers. |
+| A7 | We store only the customer's name, the last 4 phone digits and the city. The full phone number and address stay in the courier's system. | Privacy. |
+| A8 | Conversation numbers are random and cannot be guessed. | They appear in the public chat link. |
+| A9 | Opt-outs store a fingerprint of the phone number, never the number. | Privacy. |
+| A10 | No "brand settings" table yet. | It belongs to the bonus work. |
+| A11 | The judges' access key is stored **encrypted** with each conversation, decrypted only at the moment of a call, never logged. | Later messages from the judges do not include the key, but writing back needs it. Survives a restart. |
+| A12 | All date rules use **Indian time** (Asia/Kolkata), not the server's clock. | The hosting server runs on world standard time; near midnight the two disagree about "today". |
+| A13 | Tests stay in the repository. | They show the code was tested and count towards the engineering score. |
+
+## B. Pipelines and workflows (decided, not built yet)
+
+| # | Decision |
+|---|---|
+| B1 | **First run of the poller:** save all 2,000 existing failed deliveries; start conversations only for new ones. The console gets a "start chat" button. |
+| B2 | **The poller checks every 5 minutes.** |
+| B3 | **One language-model call per customer message**, returning structured data (language, intent, details, a draft reply). Our code checks everything. The read-back the customer confirms comes from **fixed templates in 4 languages**, so it is always exact. |
+| B4 | **A write that fails and cannot be confirmed:** the conversation goes to the ops queue, the timeline records it, the customer hears "our team will confirm shortly", and a background job retries later with the **same** duplicate-protection key. |
+| B5 | **GitHub runs the tests on every push.** |
+| B6 | **Desk login:** 2 or 3 fixed users from the settings; a takeover records who took over. |
+| B7 | **Reminder timers:** one reminder 30 minutes after the bot's last message, then the ops queue 30 minutes after that. On the live demo both are **1 minute**. Both come from the settings. |
+| B8 | The reminder job checks every 15 seconds, so 1-minute timers are accurate. |
+| B9 | **A customer reply brings the bot back from the ops queue, unless a human has taken over.** Protects a judge who pauses between messages. |
+| B10 | **Retries:** at most 3 tries; each try gives up after 8 seconds; each call has a 25-second budget in total, leaving room for our own work within 30 seconds per request. |
+
+## C. Client for the courier's system (decided, building next)
+
+| # | Decision | Why |
+|---|---|---|
+| C1 | **A sliding-window rate limiter** (never more than 30 requests in any 60 seconds per access key) instead of a token bucket. If the server still says "too many requests", wait exactly as long as it says, and pause that key for every caller. | A token bucket can briefly allow 31 requests in a rolling minute. |
+| C2 | See B10: 8 seconds per try, 25 seconds per call. | Fits 30 seconds per request. |
+| C3 | **Retry only temporary problems:** server errors (500 to 599), "too many requests" (429), timeouts and dropped connections. Never retry "bad request" (400) or "not found" (404). **A "conflict" (409) on a repeated duplicate-protection key means "check the shipment", not failure.** | Retrying a real answer changes nothing. A 409 on a repeat usually means the first attempt already arrived. |
+| C4 | **An unclear write is checked before it is retried:** read the shipment once; if the change is already there, treat it as done and do not send again. | Avoids double bookings when the courier's system saves a write but loses its reply. |
+| C5 | **Duplicate-protection key** = fingerprint of tracking number + action + conversation number + **the write's content** (date and slot, or the address fields). | The same write always has the same key, even after a restart; a **changed choice** gets a new key, so it is not mistaken for a repeat. |
+| C6 | The address-write method checks the pincode first and refuses an invalid or undeliverable one, saying which. | The rule cannot be skipped by mistake. |
+| C7 | The failed-delivery list is read one page at a time, with a limit of 100 pages. | The poller can stop early; a broken server cannot trap it in a loop. |
+| C8 | Practice calls to **our own** sandbox to learn what the write replies look like; results go into `docs/tms-notes.md`. | Several unknowns in section D need a real answer. |
+| C9 | Reading and writing are both built in this round. | Time allows. |
+| C10 | Code keeps the short names from the courier's documentation (`TmsClient`, `awb`). | They match the documentation and the judges' endpoint names. |
+| C11 | **Assume the judges' tests share the 30-per-minute limit on their key. Use as few calls as possible per customer message:** one write, plus one shipment read only when the write is unclear. No "just in case" reads. The pincode check happens when the customer gives the pincode, not when they confirm. | Every call we make uses the judges' budget too. Our limiter cannot see their calls, so "too many requests" replies are handled as in C1. |
+
+## D. Unknown (still to find out)
+
+| # | Question | How |
+|---|---|---|
+| D1 | Does the list return the newest failed deliveries first? | One practice call. |
+| D2 | What does each write reply look like? | Practice calls. |
+| D3 | What happens when a duplicate-protection key is repeated, and for how long is it remembered? | Practice calls. |
+| D4 | The exact status word after "send back to brand". | Practice calls. |
+| D5 | What an error reply looks like. | Practice calls. |
+| D6 | The default page size. | Practice calls. |
+| D7 | Is there a pincode that is valid but not deliverable? | Try several during practice. |
+| D8 | Do the judges allow 30 seconds per request? | **Assumed.** |
+| D9 | How do the judges test "no reply", given their endpoint waits for each answer? | Not stated. **Assumption** to note in the architecture document. |
+
+## E. Still to set up (owner: Saras)
+
+| # | Task | When |
+|---|---|---|
+| E1 | Choose hosting: free Render with free Neon, or paid Railway. | Before Saturday. |
+| E2 | On the host, set the database address, `TMS_API_KEY`, `PYTHON_VERSION=3.12.3`, the reminder timers at 1 minute, and a **different** `KEY_ENCRYPTION_SECRET` that never changes afterwards. | When deploying. |
+| E3 | If Render: an uptime pinger every 5 minutes until 31 January. | When deploying. |
+| E4 | Connect the host to the repository's new name, `Saras112002/Dellivery-NDR-Rescue`. | When deploying. |
+| E5 | An access key for the language-model service (OpenRouter). | Before Thursday's conversation work. |
+
+## F. Trade-offs to explain in the walkthrough
+
+- **Encrypted key in the database rather than in memory:** survives restarts, at the cost of storing a secret, which is why it is encrypted.
+- **Tables created at startup rather than migrations:** less code, but changing a table means resetting the practice database.
+- **Street and landmark words still reach the language model:** hiding them would stop it understanding the address. Names, phone numbers and the digits in addresses are hidden.
+- **Fixed templates for the read-back:** what the customer confirms is exactly what gets written.
+- **Sliding window over token bucket:** never over the limit in any rolling minute.
+- **Content inside the duplicate-protection key:** a customer who changes their mind gets their new choice written; an identical repeat is never written twice.
+- **Fewest calls per message:** protects the judges' shared 30-per-minute budget, at the cost of not double-checking a write that reported success.
