@@ -5,3 +5,4 @@ sqlalchemy==2.1.10
 psycopg[binary]==3.3.11
 httpx==0.29.0
 pytest==9.2.0
+cryptography==51.0.1

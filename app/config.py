@@ -1,4 +1,5 @@
 """App settings, read from environment variables (or a local .env file)."""
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,8 +8,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8-sig")
 
     # TMS sandbox. The key here is our own; eval endpoints will pass the judges' key per call.
+    # SecretStr prints as '**********', so a key can't leak through a log or an error message.
+    # Read the real value with .get_secret_value(), only at the moment it is needed.
     tms_base_url: str = "https://d2fx6o52qv8n2b.cloudfront.net"
-    tms_api_key: str = ""
+    tms_api_key: SecretStr = SecretStr("")
+
+    # Fernet key used to encrypt TMS API keys we store (see app/crypto.py).
+    key_encryption_secret: SecretStr = SecretStr("")
 
     # SQLite file locally; on Render this is set to the Neon Postgres URL.
     database_url: str = "sqlite:///./local.db"

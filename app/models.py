@@ -55,6 +55,8 @@ class Conversation(Base):
     outcome: Mapped[str | None] = mapped_column(String(30))  # one of the 9 outcome labels
     outcome_fields: Mapped[dict | None] = mapped_column(JSON)  # e.g. {"day_offset": 1, "slot": "morning"}
     assigned_to: Mapped[str] = mapped_column(String(50), default="bot")  # "bot" or an ops username
+    # The TMS key this conversation must use for write-back, Fernet-encrypted (app/crypto.py).
+    tms_key_encrypted: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_customer_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # at most one reminder

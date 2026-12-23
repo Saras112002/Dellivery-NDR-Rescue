@@ -1,0 +1,53 @@
+import pytest
+from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.crypto import decrypt_key, encrypt_key
+from app.db import Base, make_engine
+from app.models import Conversation, Shipment
+
+SECRET = Fernet.generate_key().decode()
+JUDGE_KEY = "tms_judge_secret_123"
+
+
+def test_round_trip():
+    encrypted = encrypt_key(JUDGE_KEY, SECRET)
+    assert encrypted != JUDGE_KEY
+    assert JUDGE_KEY not in encrypted
+    assert decrypt_key(encrypted, SECRET) == JUDGE_KEY
+
+
+def test_wrong_secret_cannot_decrypt():
+    encrypted = encrypt_key(JUDGE_KEY, SECRET)
+    other_secret = Fernet.generate_key().decode()
+    with pytest.raises(InvalidToken):
+        decrypt_key(encrypted, other_secret)
+
+
+def test_missing_secret_fails_loudly():
+    with pytest.raises(RuntimeError):
+        encrypt_key(JUDGE_KEY, "")
+
+
+def test_conversation_stores_only_the_encrypted_key():
+    engine = make_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        shipment = Shipment(tenant_ref="t1", awb="AWB1", ndr_id="N1", brand="B",
+                            reason_code="COD_NOT_READY", attempt_no=1, payment_mode="COD")
+        s.add(shipment)
+        s.flush()
+        s.add(Conversation(shipment_id=shipment.id, tms_key_encrypted=encrypt_key(JUDGE_KEY, SECRET)))
+        s.commit()
+
+        stored = s.query(Conversation).one().tms_key_encrypted
+        assert JUDGE_KEY not in stored
+        assert decrypt_key(stored, SECRET) == JUDGE_KEY
+
+
+def test_settings_never_print_secrets():
+    s = Settings(tms_api_key="tms_abc", key_encryption_secret=SECRET)
+    assert "tms_abc" not in repr(s) and "tms_abc" not in str(s)
+    assert SECRET not in repr(s)
+    assert s.tms_api_key.get_secret_value() == "tms_abc"
