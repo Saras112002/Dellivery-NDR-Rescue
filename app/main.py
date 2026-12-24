@@ -1,4 +1,5 @@
 """FastAPI entry point. Run locally with: uvicorn app.main:app --reload"""
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -6,6 +7,11 @@ from fastapi import FastAPI
 from app import chat, console, eval_api, jobs, models  # noqa: F401  (importing models registers the tables on Base)
 from app.config import settings
 from app.db import Base, engine
+
+# Show the app's own messages (poller, reminders, TMS calls) in the host's logs. httpx would log every
+# full URL, including pincodes, so it only logs warnings; our TMS client logs a safe line instead.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @asynccontextmanager

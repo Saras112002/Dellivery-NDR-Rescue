@@ -168,3 +168,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Each new delivery is saved, gets a conversation and its opening message; a customer who said STOP on an earlier parcel gets none; the poller never writes to the courier's system.
 4. The console list has a "Start a chat" box for any failed delivery in our sandbox, and returns the open chat instead of starting a second one.
 5. Checked live on our sandbox: the first run saved 2,006 deliveries from 41 pages in 65 seconds, and a new test parcel was then found with exactly 2 calls; 9 new tests; 273 tests pass.
+
+**Deploy preparation for Render**
+1. `docs/deploy-render.md` gives the exact build command, start command (one worker, Render's port, HTTPS seen through Render's proxy), health check path `/health`, and one instance only.
+2. It lists every environment variable with its live value and why, including the demo timers at 1 minute, the poller on, and a new encryption secret that must never change after go-live.
+3. It covers the Neon database (Render's own disk is wiped on deploy), a pinger every 5 minutes until 31 January, and a checklist to run after each deploy.
+4. Two fixes found while preparing: the app's own log lines were not shown at all, and a pincode could appear in the logs through the pincode-check address; both fixed, with a test.
+5. The start command was run locally and served `/health` and the console; 274 tests pass.

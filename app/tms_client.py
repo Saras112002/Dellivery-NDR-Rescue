@@ -21,6 +21,7 @@ import hashlib
 import json
 import logging
 import random
+import re
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -142,6 +143,11 @@ def _parse_retry_after(value: str | None) -> float | None:
         return None
 
 
+def _loggable(path: str) -> str:
+    """The path with any pincode hidden: logs never hold address details (CLAUDE.md M6)."""
+    return re.sub(r"^/v1/pincodes/.*", "/v1/pincodes/<pincode>", path)
+
+
 def _is_retryable(status: int) -> bool:
     return status == 429 or status >= 500
 
@@ -193,7 +199,7 @@ class TmsClient:
         # Log the key's short fingerprint only: never the key, the headers or the body
         # (an address body holds personal details).
         status = outcome.status_code if isinstance(outcome, httpx.Response) else outcome
-        log.info("TMS %s %s -> %s (try %d, key %s)", method, path, status, try_number, key_ref[:8])
+        log.info("TMS %s %s -> %s (try %d, key %s)", method, _loggable(path), status, try_number, key_ref[:8])
         if isinstance(outcome, httpx.Response) and outcome.status_code == 429:
             # Pause the key for everyone; the next acquire() waits it out.
             self._limiter.pause(key_ref, TmsError.from_response(outcome).retry_after or 60)

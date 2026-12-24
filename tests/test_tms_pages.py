@@ -102,3 +102,14 @@ def test_find_ndr_is_one_call_without_a_status_filter(clock):
     assert client.find_ndr(KEY, "DLVS1") == {"awb": "DLVS1", "status": "closed"}
     assert client.find_ndr(KEY, "MISSING") is None
     assert len(seen) == 2 and "status" not in seen[0].url.params  # open or closed, one call each
+
+
+def test_pincode_never_appears_in_the_log(clock, caplog):
+    def handler(request):
+        return httpx.Response(200, json={"pincode": "411021", "valid": True, "serviceable": True})
+
+    client = make_client(handler, clock)
+    with caplog.at_level("INFO"):
+        client.check_pincode(KEY, "411021")
+    assert "411021" not in caplog.text and "/v1/pincodes/<pincode>" in caplog.text
+    assert KEY not in caplog.text

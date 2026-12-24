@@ -14,3 +14,8 @@ which git ignores:
    (or pass another path: `... replay_samples.py C:\path\to\sample_conversations.jsonl`).
 
 Results are recorded in `docs/eval-results.md`.
+
+## Deploying
+
+See `docs/deploy-render.md`: start command, one worker, health check path, and every environment
+variable to set on Render.
