@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # Background jobs (reminders every 15 seconds, and the poller if enabled) run inside the app.
     jobs_enabled: bool = True
 
+    # Desk users for the ops console (B6): "name:password,name:password". Names: letters, digits, _ or -.
+    ops_users: SecretStr = SecretStr("")
+
     # Turns on the two judges' endpoints under /api/eval (app/eval_api.py). Off by default.
     eval_hooks_enabled: bool = False
 

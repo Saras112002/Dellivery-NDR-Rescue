@@ -133,3 +133,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. A tapped button sends an exact choice that skips the language model, so booking by buttons works even before we have a model key; code still checks the date and still needs the yes before writing.
 4. The page asks for new messages every 3 seconds, so reminders and the desk's messages appear on their own; messages are shown as plain text, so they can never inject code into the page.
 5. Shared web building blocks moved to `app/deps.py`; Jinja2 3.1.6 (named in the stack) is pinned; 7 new tests; 241 tests pass.
+
+**Ops console, part 1: desk sign-in**
+1. Two or three fixed desk users come from one setting, `OPS_USERS=asha:password,ravi:password`; the sign-in page sends the name and password, and a wrong pair is refused without logging what was tried.
+2. A correct sign-in sets a cookie holding the name, an expiry 12 hours ahead and a signature made with the standard library's HMAC and our existing secret, so it cannot be forged, swapped to another name or extended.
+3. The cookie cannot be read by page scripts and is not sent along by other websites; console actions are JSON requests, which other sites cannot send with it.
+4. Console pages send a signed-out visitor to the sign-in page; a shared page layout gives the console its header, links and sign-out.
+5. 6 new tests cover users, wrong passwords, redirects, cookie flags, forged and expired sessions, and sign-out; 247 tests pass.
