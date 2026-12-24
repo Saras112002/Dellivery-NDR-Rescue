@@ -4,7 +4,7 @@ Base URL: `https://d2fx6o52qv8n2b.cloudfront.net`. The pack's README listed `d1k
 
 The 23 Dec findings come from practice calls against **our own** tenant only (decision C8 in `docs/decisions.md`).
 They created 5 test NDRs named "Test Probe" in our tenant (AWBs `DLVSDF15E307`, `DLVSEB912A8E`,
-`DLVS784BD4F6`, `DLVS073D6E1A`, `DLVS43AF6E36`), so our tenant now has 2,005 NDRs.
+`DLVS784BD4F6`, `DLVS073D6E1A`, `DLVS43AF6E36`), plus `DLVSF5CE3D59` on 24 Dec, so our tenant now has 2,006 NDRs.
 
 ## Create a key
 `POST /v1/sandbox/tenants` with `{"name": "..."}` returns:
@@ -70,13 +70,17 @@ Error body format, for every error seen: `{"error": {"code": "...", "message": "
 | 401 | `UNAUTHORIZED` | missing or invalid API key |
 | 404 | `NOT_FOUND` | unknown AWB |
 | 422 | `BAD_DATE` | re-attempt date outside the window: "date must be between 2026-12-23 and 2026-12-26" (today to 3 days ahead) |
+| 422 | `SUNDAY` | re-attempt on a Sunday, even inside the window: "No deliveries on Sunday" |
 | 422 | `BAD_SLOT` | slot not morning, afternoon or evening |
 | 422 | `BAD_PINCODE` | "pincode must be 6 digits" |
 | 422 | `NOT_SERVICEABLE` | address write to a valid but unserviceable pincode |
 | 500 | `INTERNAL` | "Upstream timeout": random, seen 2 times in about 50 calls, on reads too |
 
 - Validation errors are **422**, not 400. They are real answers: never retry them.
-- The date window matched "today to 3 days ahead" at 23:10 IST on 23 Dec (UTC was the same date then). **Not yet checked:** whether the TMS rejects a Sunday inside the window. Sunday 27 Dec was also outside the window, so both reasons applied. Test this from Thu 24 Dec, when the 27th is inside the window.
+- The date window matched "today to 3 days ahead" at 23:10 IST on 23 Dec (UTC was the same date then).
+- **The TMS refuses a Sunday by itself (checked 24 Dec, 07:44 IST, test AWB `DLVSF5CE3D59`).** Sunday 27 Dec, inside the window, got 422 `SUNDAY` "No deliveries on Sunday". Monday 28 Dec got 422 `BAD_DATE` "date must be between 2026-12-24 and 2026-12-27". The window in that message still includes the Sunday: the range check and the Sunday check are separate. Nothing was booked.
+- **We still check Sundays ourselves**, before reading the date back to the customer. The TMS refusal is only a backstop: if we relied on it, the customer would say "yes" to a date that then fails.
+- **Not yet checked:** whether the TMS counts "today" in IST or UTC. Both were the same date at both checks. To find out, call between 00:00 and 05:30 IST, when UTC is still on the previous day.
 - No rate-limit headers appear on normal replies.
 
 ## Danger: the TMS does not protect finished shipments
@@ -95,5 +99,5 @@ The other fields are copied from a template: brand Wakefit, the same phone, addr
 
 ## Still unknown
 - How long idempotency keys are remembered
-- Whether the TMS itself rejects a Sunday inside the window (test from 24 Dec)
+- Whether the TMS counts "today" in IST or UTC (test between 00:00 and 05:30 IST)
 - Whether a 409 ever happens

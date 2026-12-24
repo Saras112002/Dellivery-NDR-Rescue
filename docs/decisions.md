@@ -67,7 +67,8 @@ Last updated: 23 December 2026.
 | D5 | ~~Error format?~~ **Answered: `{"error": {"code", "message"}}`; validation errors are 422.** | See `docs/tms-notes.md`. |
 | D6 | ~~Default page size?~~ **Answered: 50.** | |
 | D7 | ~~Valid but not deliverable?~~ **Answered: yes, common (for example 560001).** | See `docs/tms-notes.md`. |
-| D10 | Does the courier's system itself reject a Sunday inside the 3-day window? | Practice call from Thursday 24 December. |
+| D10 | ~~Does the courier's system itself reject a Sunday inside the window?~~ **Answered 24 Dec: yes, 422 `SUNDAY`.** We still check Sundays ourselves before the read-back; the refusal is a backstop. | See `docs/tms-notes.md`. |
+| D11 | Does the courier's system count "today" in Indian time or world standard time? | Practice call between 00:00 and 05:30 Indian time, when the two dates differ. |
 | D8 | Do the judges allow 30 seconds per request? | **Assumed.** |
 | D9 | How do the judges test "no reply", given their endpoint waits for each answer? | Not stated. **Assumption** to note in the architecture document. |
 
