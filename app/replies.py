@@ -211,6 +211,12 @@ TEXT = {
         "hi": "आपका अनुरोध दर्ज हो चुका है। और कुछ चाहिए तो {ops_contact} से संपर्क करें।",
         "ta": "உங்கள் கோரிக்கை ஏற்கனவே பதிவு செய்யப்பட்டது. வேறு ஏதாவது தேவைப்பட்டால் {ops_contact} தொடர்பு கொள்ளவும்.",
     },
+    "team_will_reply": {
+        "en": "Thanks for your message. A member of our team will reply to you here shortly.",
+        "hinglish": "Aapke message ke liye shukriya. Hamari team ka koi member jaldi yahan reply karega.",
+        "hi": "आपके संदेश के लिए धन्यवाद। हमारी टीम का कोई सदस्य जल्द ही यहाँ जवाब देगा।",
+        "ta": "உங்கள் செய்திக்கு நன்றி. எங்கள் குழுவைச் சேர்ந்த ஒருவர் விரைவில் இங்கே பதில் அளிப்பார்.",
+    },
     "write_unconfirmed": {
         "en": "Thank you. We've noted your request, and our team will confirm it shortly.",
         "hinglish": "Shukriya. Aapki request note kar li gayi hai, hamari team jaldi confirm karegi.",

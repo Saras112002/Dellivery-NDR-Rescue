@@ -9,7 +9,9 @@ from fastapi import Depends
 
 from app.conversation import ConversationBrain
 from app.db import SessionLocal
+from app.config import settings
 from app.llm import StubLanguageModel
+from app.openrouter import OpenRouterModel
 from app.tms_client import TmsClient
 
 
@@ -29,9 +31,18 @@ def get_tms():
     return _tms_client
 
 
+_model: OpenRouterModel | None = None
+
+
 def get_language_model():
-    # The stub until the OpenRouter model exists; it then plugs in here, behind the same method.
-    return StubLanguageModel()
+    """The real model once OPENROUTER_API_KEY is set (one shared client); otherwise the stub,
+    which understands nothing free-form but lets buttons and word lists work."""
+    global _model
+    if not settings.openrouter_api_key.get_secret_value():
+        return StubLanguageModel()
+    if _model is None:
+        _model = OpenRouterModel()
+    return _model
 
 
 def get_clock():

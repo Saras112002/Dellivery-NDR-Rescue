@@ -182,3 +182,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Two findings come from the data itself: the failed delivery's language is missing for 613 of 2,000 and never says Hinglish, and the samples expect a read-back after the first reply.
 4. It explains the scoping (the model never decides a write, privacy first, what is built and what is left out) and the open questions.
 5. It ends with what we would measure in week 1 of a real rollout.
+
+**Real language model: the OpenRouter adapter**
+1. `app/openrouter.py` sends Gemini Flash (`google/gemini-3.8-flash`, a setting) the masked message and masked context only, asks for one JSON object, and asks OpenRouter to use only providers that don't keep the data.
+2. Each try has an 8-second limit; a timeout, server error, "too many requests" or unreadable reply gets one retry, and a definite refusal (bad key) gets none.
+3. If both tries fail, the customer hears "our team will reply here shortly" and the chat goes to the desk as `model_unavailable`; the stage and pending choice are kept, so the customer's next message tries again (G10 updated).
+4. Tokens and rupee cost are logged for every call (OpenRouter's reported cost times `USD_TO_INR`, or the listed prices if no cost comes back); the model now also gets today's date in Indian time to work out day offsets.
+5. The app switches to it automatically once `OPENROUTER_API_KEY` is set; 14 new tests use faked HTTP responses (no key, no network); 288 tests pass.

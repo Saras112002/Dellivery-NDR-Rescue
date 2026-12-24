@@ -26,10 +26,10 @@ from sqlalchemy.orm import Session
 from app import replies, rules
 from app.config import settings
 from app.crypto import decrypt_key
-from app.llm import SLOTS, LanguageModel, Understanding
+from app.llm import SLOTS, LanguageModel, LanguageModelUnavailable, Understanding
 from app.masking import has_tokens, looks_like_address, mask, unmask, unmask_details
 from app.models import Conversation, Event, LlmUsage, Message, OptOut, Shipment
-from app.timeutils import allowed_reattempt_dates
+from app.timeutils import IST, allowed_reattempt_dates
 from app.tms_client import PincodeRejected, TmsClient, TmsError, TmsUnavailable, WriteUnconfirmed
 
 log = logging.getLogger(__name__)
@@ -84,7 +84,7 @@ class ConversationBrain:
             self.db.commit()
             return []
         if convo.status == "ops_queue":
-            if convo.ops_reason != "no_reply":
+            if convo.ops_reason not in ("no_reply", "model_unavailable"):
                 self.db.commit()
                 return []  # the desk owns it (G10)
             convo.status, convo.ops_reason = "active", None  # a reply brings the bot back (B9)
@@ -105,7 +105,10 @@ class ConversationBrain:
                                                    details=button), text, {}
             self._event(convo, "button_choice", button)
         else:
-            u, masked_text, tokens = self._understand(convo, text)
+            try:
+                u, masked_text, tokens = self._understand(convo, text)
+            except LanguageModelUnavailable as e:
+                return self._model_failed(convo, e)
             convo.language = rules.script_language(text) or u.language or convo.language
         details = unmask_details(u.details, tokens)
 
@@ -142,6 +145,7 @@ class ConversationBrain:
         last_bot = self._last_bot_message(convo)
         context = {
             "reason_code": ship.reason_code,
+            "today": self.now().astimezone(IST).strftime("%A %d %B %Y") + " (India time)",
             "state": convo.state,
             "language": convo.language,
             # Only non-personal parts of the pending choice reach the model.
@@ -150,7 +154,7 @@ class ConversationBrain:
             if last_bot else "",
         }
         u = self.llm.understand(masked.text, context)
-        self.db.add(LlmUsage(conversation_id=convo.id, model=type(self.llm).__name__,
+        self.db.add(LlmUsage(conversation_id=convo.id, model=getattr(self.llm, "name", type(self.llm).__name__),
                              prompt_tokens=u.prompt_tokens, completion_tokens=u.completion_tokens,
                              cost_inr=u.cost_inr))
         self._event(convo, "llm_call", {"intent": u.intent, "language": u.language,
@@ -395,6 +399,14 @@ class ConversationBrain:
         convo.outcome = convo.outcome if convo.final_outcome else "close_politely"
         self._event(convo, "closed_after_abuse", {"detected_by": detected_by})
         return self._say(convo, [replies.text("abuse_close", convo.language)])
+
+    def _model_failed(self, convo: Conversation, e: LanguageModelUnavailable) -> list[str]:
+        """The model gave no usable answer after its retry: an honest reply, and the desk takes it.
+        The stage and any pending choice are kept, so the customer's next message tries again (G10)."""
+        convo.status, convo.ops_reason = "ops_queue", "model_unavailable"
+        self._event(convo, "llm_failed", {"problem": e.problem[:200]})
+        self._event(convo, "handed_to_ops", {"reason": "model_unavailable"})
+        return self._say(convo, [replies.text("team_will_reply", convo.language)])
 
     def _block_after_final(self, convo: Conversation, intent: str) -> list[str]:
         """C12 / G5: after a final outcome, refuse any later write and send the chat to ops."""

@@ -5,7 +5,7 @@ it returns structured data, and app/conversation.py checks it, reads it back, an
 after a clear yes.
 
 Every model plugs in behind one method, `understand()`. The stub below returns fixed answers;
-the real OpenRouter version will be another class with the same method.
+the real one is OpenRouterModel in app/openrouter.py, with the same method.
 The message it receives is already MASKED (app/masking.py): names, phones and address
 digits are tokens like <NAME_1>, <PHONE_1>, <PIN_1>, <NUM_1>, and must come back unchanged.
 """
@@ -57,6 +57,14 @@ class Understanding:
                    prompt_tokens=int(usage.get("prompt_tokens", 0)),
                    completion_tokens=int(usage.get("completion_tokens", 0)),
                    cost_inr=float(usage.get("cost_inr", 0.0)))
+
+
+class LanguageModelUnavailable(Exception):
+    """The model gave no usable answer (after its retry). The brain hands the chat to the desk."""
+
+    def __init__(self, problem: str):
+        super().__init__(f"Language model unavailable: {problem}")
+        self.problem = problem
 
 
 class LanguageModel(Protocol):

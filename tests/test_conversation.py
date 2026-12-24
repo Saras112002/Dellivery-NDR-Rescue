@@ -544,3 +544,39 @@ def test_stop_phrase_with_abuse_closes_without_a_write(session, tms, llm):
     brain, convo = started(session, tms, llm)
     assert "close this chat" in say(brain, convo, "message mat karo, bewakoof")
     assert tms.writes == [] and convo.outcome == "close_politely"
+
+
+# --- The language model fails: honest reply, desk takes over, next message tries again ------------
+
+class BrokenModel:
+    name = "broken"
+
+    def __init__(self):
+        self.calls = 0
+
+    def understand(self, masked_message, context):
+        from app.llm import LanguageModelUnavailable
+        self.calls += 1
+        raise LanguageModelUnavailable("timeout")
+
+
+def test_model_failure_hands_to_the_desk_and_keeps_the_pending_choice(session, tms, llm):
+    brain, convo = started(session, tms, llm)
+    say(brain, convo, "tomorrow evening")  # read-back is waiting
+    broken = BrokenModel()
+    brain.llm = broken
+    reply = say(brain, convo, "hmm what about the other thing")
+    assert "team will reply" in reply
+    assert convo.status == "ops_queue" and convo.ops_reason == "model_unavailable"
+    assert convo.state == "confirming" and convo.pending["slot"] == "evening"  # nothing forgotten
+    assert tms.writes == []
+    assert session.query(Event).filter_by(type="llm_failed").count() == 1
+
+    say(brain, convo, "yes")  # the customer comes back: the bot resumes, and the plain yes writes
+    assert convo.status == "resolved" and tms.writes[0][2:] == ("2026-12-25", "evening")
+
+
+def test_model_gets_todays_date_in_india_time(session, tms, llm):
+    brain, convo = started(session, tms, llm)
+    say(brain, convo, "who won the match?")
+    assert llm.calls[-1][1]["today"] == "Thursday 24 December 2026 (India time)"

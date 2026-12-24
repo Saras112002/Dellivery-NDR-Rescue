@@ -69,7 +69,7 @@ Last updated: 24 December 2026.
 | G7 | **Pincode:** not valid means ask again; valid but not served means hand to the ops queue, no write. | Matches the two separate checks the TMS gives (`valid`, `serviceable`). |
 | G8 | **The model's draft reply** is used only for free conversation (steering an off-topic message back) and only after a code filter removes any refund, discount or free-delivery promise. Every rule-driven message (opening, questions, read-back, confirmations) comes from fixed templates. | What the customer is told about their delivery is always exact. |
 | G9 | **The conversation's state is stored in the database** (`state`, the pending choice, whether the return check was asked, the final outcome, why it went to ops), so a restart loses nothing. | The judges' messages may arrive across a restart. |
-| G10 | **B9 (a reply brings the bot back from the ops queue)** applies only when the reason was no reply. Chats sent to ops for an unserviceable pincode, an unconfirmed write or a blocked second write stay with the desk. | Those need a human; the bot must not undo the hand-over. |
+| G10 | **B9 (a reply brings the bot back from the ops queue)** applies only when the reason was no reply, or the language model failed (`model_unavailable`, added 24 Dec: the stage and pending choice are kept, so the next message simply tries again). Chats sent to ops for an unserviceable pincode, an unconfirmed write or a blocked second write stay with the desk. | Those need a human; the bot must not undo the hand-over. |
 
 ## D. Unknown (still to find out)
 
