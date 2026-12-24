@@ -77,3 +77,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. "stop wasting my time" is not treated as a STOP command; it goes to the model, which can call it abuse, while plain "STOP", "band karo" or "நிறுத்து" opt out without a model call.
 4. A test proves every template exists in all four languages with the same fields and that none promises a refund, discount or free delivery.
 5. The Hindi and Tamil wording still needs a native speaker's check (added to the board); 139 tests pass.
+
+**Conversation brain, piece 4: the state machine, with its state in the database**
+1. `app/conversation.py` runs each chat through opening, understanding, checking, confirming, acting and closed; the state and the choice being collected are stored on the conversation, so a restart loses nothing (a test restarts the database mid-chat).
+2. Every message goes through the same order: human takeover or silence first, then abuse (polite close, no write), then a plain STOP (opt out, confirm once, silence), then a plain "yes", and only then the masked language-model call.
+3. Code decides everything: dates in Indian time and never Sunday, pincode shape then the courier's own check (wrong: ask again; not served: hand to the desk), one gentle check before any return, and a write only after a clear yes, using the read-back values.
+4. After a final outcome (return, opt-out or confirmed re-attempt) any new write is refused and the chat goes to the desk; an unclear or refused write also goes to the desk, never retried by guesswork.
+5. 42 new tests cover every outcome, STOP versus abuse, Sunday, wrong and unserviceable pincodes, an unclear yes, a change of mind and a write after a final outcome; 181 tests pass.

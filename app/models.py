@@ -40,6 +40,8 @@ class Shipment(Base):
     phone_last4: Mapped[str | None] = mapped_column(String(4))
     preferred_language: Mapped[str | None] = mapped_column(String(20))  # often null or wrong
     city: Mapped[str | None] = mapped_column(String(100))
+    # sha256 of the phone number, to honour an opt-out across conversations without storing the number.
+    phone_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -49,8 +51,20 @@ class Conversation(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     shipment_id: Mapped[int] = mapped_column(ForeignKey("shipments.id"), index=True)
-    # active | awaiting_confirmation | resolved | ops_queue | closed | opted_out
+    # For the ops console: active | resolved | ops_queue | closed | opted_out
     status: Mapped[str] = mapped_column(String(30), default="active", index=True)
+    # Where the dialogue is (app/conversation.py): opening | understanding | checking | confirming
+    # | acting | closed. Stored so a restart loses nothing (decision G9).
+    state: Mapped[str] = mapped_column(String(20), default="opening")
+    # The choice being collected or read back, e.g. {"intent": "reattempt", "day_offset": 1, "slot": "evening"}.
+    pending: Mapped[dict | None] = mapped_column(JSON)
+    rto_checked: Mapped[bool] = mapped_column(default=False)  # the one gentle "are you sure?" was asked (G4)
+    final_outcome: Mapped[str | None] = mapped_column(String(30))  # rto | opt_out | reattempt: no later writes (G5)
+    # Why it is in the ops queue: no_reply | unserviceable | unconfirmed | blocked_write | write_refused | tms_unavailable
+    ops_reason: Mapped[str | None] = mapped_column(String(30))
+    silenced: Mapped[bool] = mapped_column(default=False)  # opted out or closed after abuse: never reply
+    # A write that got no clear answer: {"action", "fields", "idempotency_key"}, for a later retry (B4).
+    unconfirmed_write: Mapped[dict | None] = mapped_column(JSON)
     language: Mapped[str | None] = mapped_column(String(20))  # detected from the customer's replies
     outcome: Mapped[str | None] = mapped_column(String(30))  # one of the 9 outcome labels
     outcome_fields: Mapped[dict | None] = mapped_column(JSON)  # e.g. {"day_offset": 1, "slot": "morning"}
