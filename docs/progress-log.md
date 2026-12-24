@@ -105,3 +105,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The other 240 all need the real model to read free text (dates, addresses, payment, returns, discount requests, abuse not in the word list); none failed without a model call, so no code problems were found.
 4. The first run found a bug in the test data, not the app: every pretend customer shared one phone, so the first STOP silenced everyone after it; each sample now has its own phone.
 5. Baseline numbers are saved in `docs/eval-results.md` for comparison once the real model is in; 198 tests pass.
+
+**Sample data folder**
+1. The pilot pack's `sample_conversations.jsonl` now lives in a local `data/` folder that git ignores, so it is never committed.
+2. The temporary copy used earlier was removed; the original stays inside the pack's zip.
+3. The replay script reads `data/sample_conversations.jsonl` by default, and still accepts another path.
+4. The README has a new "Sample data" section explaining how to set up the folder from the pack.
+5. The replay still gives 60 of 300 with the stub, as before; no code behaviour changed.

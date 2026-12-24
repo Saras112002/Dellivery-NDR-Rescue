@@ -224,3 +224,6 @@ __marimo__/
 
 # Local SQLite database
 *.db
+
+# Pilot pack data (sample conversations etc.): kept local, never committed
+data/

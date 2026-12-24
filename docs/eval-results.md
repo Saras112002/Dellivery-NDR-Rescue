@@ -1,7 +1,7 @@
 # Evaluation on the 300 sample conversations
 
-Run with: `venv\Scripts\python scripts\replay_samples.py path\to\sample_conversations.jsonl`
-(the pilot pack's file; it is not stored in this repository).
+Run with: `venv\Scripts\python scripts\replay_samples.py` (reads `data/sample_conversations.jsonl`;
+see "Sample data" in the README: the file is kept local and never committed).
 
 Each sample goes through the real judges' endpoints in one process, with a temporary database and a
 pretend courier system. "Passed" means the pretend courier system ended with exactly the gold write

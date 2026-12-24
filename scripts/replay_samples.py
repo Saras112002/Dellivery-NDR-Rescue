@@ -21,8 +21,8 @@ The stub model knows no messages, so for anything the code's word lists don't ca
 "steer back". The report separates what code alone decides from what needs the real model.
 
 Run from the project folder:
-    venv\\Scripts\\python scripts\\replay_samples.py path\\to\\sample_conversations.jsonl
-    venv\\Scripts\\python scripts\\replay_samples.py path\\to\\sample_conversations.jsonl --list
+    venv\\Scripts\\python scripts\\replay_samples.py          (reads data/sample_conversations.jsonl)
+    venv\\Scripts\\python scripts\\replay_samples.py --list   (every failing case)
 """
 import argparse
 import collections
@@ -184,7 +184,8 @@ def report(results: list[dict], model_name: str, show: int, out=print) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Replay sample conversations through the eval endpoints.")
-    parser.add_argument("samples", help="path to sample_conversations.jsonl from the pilot pack")
+    parser.add_argument("samples", nargs="?", default="data/sample_conversations.jsonl",
+                        help="the pilot pack's sample_conversations.jsonl (default: data/, see README)")
     parser.add_argument("--show", type=int, default=3, help="examples to print per outcome (default 3)")
     parser.add_argument("--list", action="store_true", help="print every failing case")
     args = parser.parse_args(argv)
