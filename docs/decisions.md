@@ -2,7 +2,7 @@
 
 Every design decision so far, why it was made, and what is still unknown.
 Statuses: **Decided** (agreed), **Built** (in the code), **Unknown** (still to find out).
-Last updated: 23 December 2026.
+Last updated: 24 December 2026.
 
 ## A. Project setup (built)
 
@@ -55,6 +55,21 @@ Last updated: 23 December 2026.
 | C13 | **The poller finds new failed deliveries by reading from the last page backwards** until a page holds only ones we have already seen. Found 23 Dec. | The list is oldest first, and finished shipments drop out of it, so page positions shift. |
 | C14 | **Run one copy of the app** (one server process, one worker). Found 23 Dec. | The rate limiter lives in the app's memory. A second program using the same key in the same minute got a real "too many requests" (429), because neither knew about the other's requests. |
 | C11 | **Assume the judges' tests share the 30-per-minute limit on their key. Use as few calls as possible per customer message:** one write, plus one shipment read only when the write is unclear. No "just in case" reads. The pincode check happens when the customer gives the pincode, not when they confirm. | Every call we make uses the judges' budget too. Our limiter cannot see their calls, so "too many requests" replies are handled as in C1. |
+
+## G. Conversation brain (decided 24 December)
+
+| # | Decision | Why |
+|---|---|---|
+| G1 | **STOP without abuse** ("STOP", "please stop messaging me", "band karo", "நிறுத்து"): opt out straight away, send ONE confirmation, then never reply again. A short exact STOP phrase is caught by a code list without calling the model; other wordings come from the model's `opt_out` intent. | The customer asked us to stop; asking "are you sure?" is one message too many. |
+| G2 | **Abuse wins over STOP.** If a message is abusive ("stop messaging me, you idiots", "stop wasting my time"), it is a polite close with the ops contact, **no write**, and the bot stays silent in that conversation. The desk can reopen it from the console. Detected by a code word list or the model's `close_politely` intent. | The brief says abuse means close politely with no write-back; an insult is not a considered opt-out. |
+| G3 | **Masking:** always hide the customer's name, phone numbers and 6-digit pincodes. Hide other numbers only in an address context (we asked for an address, or the message has address words such as flat, house, plot, floor, road, nagar, sector, gali, makaan). | "Flat 12" must be hidden, but "26th" and "5 baje" are needed to understand dates and slots. |
+| G4 | **Return to brand:** the first request (including "I never ordered this") gets one gentle check; if the customer insists, the bot reads back the return and writes only after a clear yes. | Ask once, never argue, and still "always read back and get a yes". |
+| G5 | **Final outcomes** are return to brand, opt-out and a confirmed re-attempt. An address change or prepaid switch is a step: a re-attempt may follow it in the same conversation. After a final outcome, any further write request goes to the ops queue with no write (C12). | Fix-then-re-deliver is the normal rescue; contradicting writes are blocked because the TMS does not block them. |
+| G6 | **Clear "yes" (hybrid):** code first checks a short word list per language (yes, ok, correct, haan, sahi hai, theek hai, हाँ, सही है, ஆம், சரி ...). Anything else goes to the model, which classifies it as yes, change of mind, no or unclear. If the model says yes but the message holds any new detail (a date, day, slot or address), it is a change of mind, not a yes. **Code makes the final call, and the write always uses the values from the read-back.** | The model helps with phrasing like "sure, go ahead bhai", but never decides a write. |
+| G7 | **Pincode:** not valid means ask again; valid but not served means hand to the ops queue, no write. | Matches the two separate checks the TMS gives (`valid`, `serviceable`). |
+| G8 | **The model's draft reply** is used only for free conversation (steering an off-topic message back) and only after a code filter removes any refund, discount or free-delivery promise. Every rule-driven message (opening, questions, read-back, confirmations) comes from fixed templates. | What the customer is told about their delivery is always exact. |
+| G9 | **The conversation's state is stored in the database** (`state`, the pending choice, whether the return check was asked, the final outcome, why it went to ops), so a restart loses nothing. | The judges' messages may arrive across a restart. |
+| G10 | **B9 (a reply brings the bot back from the ops queue)** applies only when the reason was no reply. Chats sent to ops for an unserviceable pincode, an unconfirmed write or a blocked second write stay with the desk. | Those need a human; the bot must not undo the hand-over. |
 
 ## D. Unknown (still to find out)
 

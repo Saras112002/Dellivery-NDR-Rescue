@@ -56,3 +56,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. It then prints the shipment's status and timeline exactly as the courier's system recorded them.
 4. It only uses the key in `.env` and has no option for another key, and our date rule refuses a bad date before anything is sent.
 5. Run live: a re-attempt was confirmed with one timeline entry, and pincode 560001 was refused with nothing written; 73 tests pass.
+
+**Conversation brain, piece 1: decisions and the fake language model**
+1. The conversation-brain decisions agreed today are saved as section G of `docs/decisions.md` (STOP vs abuse, masking, return check, final outcomes, the hybrid "yes").
+2. `app/llm.py` defines the model's single job: take a masked customer message plus context and return language, intent (one of the 9 outcomes), details, how it judges a reply to our read-back, and a draft reply.
+3. Code cleans whatever the model returns: an unknown intent becomes "steer back", bad dates or slots and unknown fields are dropped, so nonsense can never become an action.
+4. A fake model returns fixed answers for test messages and records what it was asked, so tests can prove it only ever saw masked text.
+5. The real OpenRouter model will plug in later behind the same method; 78 tests pass.
