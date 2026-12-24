@@ -49,3 +49,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. If a write's reply is unclear (timeout, server error, 409), we read the shipment once; if the change is there we stop, otherwise we resend with the same key, at most 3 times within 25 seconds.
 4. Definite refusals (Sunday, bad date, bad pincode) are never retried, and a bad pincode is caught before the write is even sent.
 5. Checked live on three new test parcels: all five writes worked, a repeated booking left one timeline entry, and Sunday was refused; 69 tests pass, including the lost-reply trap.
+
+**Task 3: `scripts/one_parcel.py` (manual write check)**
+1. One command creates a fresh test parcel in our own sandbox and runs one chosen write on it: re-attempt, address, prepaid, return to brand or opt-out.
+2. The write goes through the app's real client, so it uses the same rate limit, retries, duplicate protection and check-before-retry as the app.
+3. It then prints the shipment's status and timeline exactly as the courier's system recorded them.
+4. It only uses the key in `.env` and has no option for another key, and our date rule refuses a bad date before anything is sent.
+5. Run live: a re-attempt was confirmed with one timeline entry, and pincode 560001 was refused with nothing written; 73 tests pass.

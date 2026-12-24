@@ -4,7 +4,7 @@ Base URL: `https://d2fx6o52qv8n2b.cloudfront.net`. The pack's README listed `d1k
 
 The 23 Dec findings come from practice calls against **our own** tenant only (decision C8 in `docs/decisions.md`).
 They created 5 test NDRs named "Test Probe" in our tenant (AWBs `DLVSDF15E307`, `DLVSEB912A8E`,
-`DLVS784BD4F6`, `DLVS073D6E1A`, `DLVS43AF6E36`), plus `DLVSF5CE3D59`, `DLVS0239682B`, `DLVS2341F416` and `DLVSF7C20598` on 24 Dec, so our tenant now has 2,009 NDRs.
+`DLVS784BD4F6`, `DLVS073D6E1A`, `DLVS43AF6E36`), plus `DLVSF5CE3D59`, `DLVS0239682B`, `DLVS2341F416` and `DLVSF7C20598` on 24 Dec, so our tenant had 2,009 NDRs. From then on, `scripts/one_parcel.py` creates one more test parcel each time it runs (first runs: `DLVSA8A37619`, `DLVS9B8C0A47`).
 
 ## Create a key
 `POST /v1/sandbox/tenants` with `{"name": "..."}` returns:

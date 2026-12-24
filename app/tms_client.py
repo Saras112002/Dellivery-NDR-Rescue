@@ -200,16 +200,17 @@ class TmsClient:
         return outcome
 
     def _request(self, api_key: str, method: str, path: str, params: dict | None = None,
-                 deadline: float | None = None) -> dict:
-        """Send a read with retries. Returns the JSON body, or raises TmsError (a definite
-        answer, never retried) or TmsUnavailable (no answer within the tries or the budget)."""
+                 deadline: float | None = None, body: dict | None = None) -> dict:
+        """Send a read (or a harmless sandbox call) with retries. Returns the JSON body, or raises
+        TmsError (a definite answer, never retried) or TmsUnavailable (no answer within the tries
+        or the budget). Real writes use _write(), never this."""
         if deadline is None:
             deadline = self._clock() + self._budget_seconds
         last_problem = "no try made"
 
         for try_number in range(1, self._max_tries + 1):
             try:
-                outcome = self._send_once(api_key, method, path, deadline, try_number, params=params)
+                outcome = self._send_once(api_key, method, path, deadline, try_number, params=params, body=body)
             except RateLimitWaitTooLong as wait:
                 raise TmsUnavailable(f"rate limit wait of {wait.wait_seconds:.0f} s exceeds the budget",
                                      try_number - 1) from None
@@ -343,6 +344,13 @@ class TmsClient:
     def check_pincode(self, api_key: str, pincode: str) -> dict:
         """{"pincode", "valid", "serviceable"}. "valid" is only a 6-digit format check."""
         return self._request(api_key, "GET", f"/v1/pincodes/{pincode}")
+
+    def create_sandbox_ndr(self, api_key: str, reason_code: str, language: str = "en",
+                           customer_name: str = "Test Probe") -> dict:
+        """SANDBOX ONLY: create a test NDR and return its record (with its new awb). Retried like a
+        read: a lost reply could at worst leave one extra test parcel, which is harmless."""
+        return self._request(api_key, "POST", "/v1/sandbox/ndr",
+                             body={"reason_code": reason_code, "language": language, "customer_name": customer_name})
 
     def iter_ndrs(self, api_key: str, status: str = "open", per_page: int = 50,
                   max_pages: int = MAX_PAGES) -> Iterator[dict]:
