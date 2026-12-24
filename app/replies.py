@@ -111,11 +111,12 @@ TEXT = {
         "hi": "माफ़ कीजिए, उस पिनकोड पर अभी डिलीवरी नहीं होती। मैंने यह हमारी टीम को भेज दिया है, वे आपसे संपर्क करेंगे। आप {ops_contact} से भी बात कर सकते हैं।",
         "ta": "மன்னிக்கவும், அந்த பின்கோடுக்கு இப்போது டெலிவரி இல்லை. இதை எங்கள் குழுவுக்கு அனுப்பியுள்ளேன், அவர்கள் உங்களைத் தொடர்பு கொள்வார்கள். {ops_contact} மூலமும் தொடர்பு கொள்ளலாம்.",
     },
+    # One message that is both the gentle check and the read-back (G4): a yes returns the parcel.
     "rto_check": {
-        "en": "Just to check: this {brand} order was booked in your name for delivery in {city}. Would you like us to try delivering it again instead? If you still want it returned, just tell me.",
-        "hinglish": "Bas confirm karna tha: yeh {brand} order aapke naam par {city} mein delivery ke liye book hua tha. Kya hum dobara deliver karne ki koshish karein? Agar phir bhi wapas bhejna hai, toh bata dijiye.",
-        "hi": "बस पक्का करना था: यह {brand} ऑर्डर आपके नाम पर {city} में डिलीवरी के लिए बुक हुआ था। क्या हम दोबारा डिलीवरी करने की कोशिश करें? अगर फिर भी वापस भेजना है, तो बता दीजिए।",
-        "ta": "ஒரு சரிபார்ப்பு: இந்த {brand} ஆர்டர் உங்கள் பெயரில் {city}-ல் டெலிவரிக்கு பதிவு செய்யப்பட்டது. மீண்டும் டெலிவரி செய்ய முயற்சிக்கவா? இன்னும் திருப்பி அனுப்ப வேண்டுமென்றால், சொல்லுங்கள்.",
+        "en": "Just to check: this {brand} order was booked in your name for delivery in {city}. Should we return it to {brand} and not deliver it? Reply YES to confirm the return, or tell me a day if you'd like it delivered instead.",
+        "hinglish": "Bas confirm karna tha: yeh {brand} order aapke naam par {city} mein delivery ke liye book hua tha. Kya hum ise {brand} ko wapas bhej dein aur deliver na karein? Wapas bhejne ke liye YES/haan likhiye, ya delivery chahiye toh koi din bataiye.",
+        "hi": "बस पक्का करना था: यह {brand} ऑर्डर आपके नाम पर {city} में डिलीवरी के लिए बुक हुआ था। क्या हम इसे {brand} को वापस भेज दें और डिलीवर न करें? वापस भेजने के लिए हाँ लिखें, या डिलीवरी चाहिए तो कोई दिन बताएँ।",
+        "ta": "ஒரு சரிபார்ப்பு: இந்த {brand} ஆர்டர் உங்கள் பெயரில் {city}-ல் டெலிவரிக்கு பதிவு செய்யப்பட்டது. இதை {brand}-க்கு திருப்பி அனுப்பி, டெலிவரி செய்யாமல் இருக்கவா? திருப்பி அனுப்ப ஆம் என்று பதில் அனுப்புங்கள், அல்லது டெலிவரி வேண்டுமென்றால் ஒரு நாளைச் சொல்லுங்கள்.",
     },
     # --- Read-backs: what will be written, exactly ---
     "readback_reattempt": {
@@ -135,12 +136,6 @@ TEXT = {
         "hinglish": "Confirm kar dijiye: aap Rs {amount} cash ki jagah online pay karenge, hum aapko payment link bhejenge. Confirm karne ke liye YES/haan likhiye.",
         "hi": "पक्का कर दीजिए: आप Rs {amount} नकद की जगह ऑनलाइन देंगे, हम आपको भुगतान लिंक भेजेंगे। पक्का करने के लिए हाँ लिखें।",
         "ta": "உறுதிப்படுத்துங்கள்: Rs {amount} பணமாக இல்லாமல் ஆன்லைனில் செலுத்துவீர்கள், உங்களுக்கு கட்டண இணைப்பு அனுப்புவோம். உறுதி செய்ய ஆம் என்று பதில் அனுப்புங்கள்.",
-    },
-    "readback_rto": {
-        "en": "To confirm: we'll return this parcel to {brand} and not deliver it. Reply YES to confirm.",
-        "hinglish": "Confirm kar dijiye: hum yeh parcel {brand} ko wapas bhej denge aur deliver nahi karenge. Confirm karne ke liye YES/haan likhiye.",
-        "hi": "पक्का कर दीजिए: हम यह पार्सल {brand} को वापस भेज देंगे और डिलीवर नहीं करेंगे। पक्का करने के लिए हाँ लिखें।",
-        "ta": "உறுதிப்படுத்துங்கள்: இந்த பார்சலை {brand}-க்கு திருப்பி அனுப்புவோம், டெலிவரி செய்ய மாட்டோம். உறுதி செய்ய ஆம் என்று பதில் அனுப்புங்கள்.",
     },
     "unclear_confirm": {
         "en": "Sorry, I didn't catch that. Please reply YES to confirm, or tell me what to change.",

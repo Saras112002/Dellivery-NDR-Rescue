@@ -70,11 +70,11 @@ def is_abusive(text: str) -> bool:
 
 YES_PHRASES = {
     "yes", "yes please", "yeah", "yep", "yup", "ok", "okay", "ok done", "confirm", "confirmed", "correct",
-    "right", "sure", "done", "fine", "go ahead",
+    "right", "sure", "done", "fine", "go ahead", "yes correct", "yes right", "yes confirm", "ok correct",
     "haan", "han", "haa", "ha", "haan ji", "ha ji", "ji haan", "ji", "theek hai", "thik hai", "sahi hai",
-    "haan sahi hai", "haan theek hai", "bilkul", "kar do",
+    "haan sahi hai", "haan theek hai", "haan correct", "bilkul", "kar do",
     "हाँ", "हां", "हा", "जी", "जी हाँ", "हाँ जी", "ठीक है", "सही है", "हाँ सही है", "बिल्कुल",
-    "ஆம்", "ஆமாம்", "சரி", "சரி தான்", "சரிதான்", "ஓகே", "உறுதி",
+    "ஆம்", "ஆமாம்", "சரி", "ஆம் சரி", "ஆமாம் சரி", "சரி தான்", "சரிதான்", "ஓகே", "உறுதி",
 }
 NO_PHRASES = {"no", "nope", "nahi", "nahin", "na", "नहीं", "ना", "இல்லை", "வேண்டாம்", "not now"}
 

@@ -84,3 +84,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Code decides everything: dates in Indian time and never Sunday, pincode shape then the courier's own check (wrong: ask again; not served: hand to the desk), one gentle check before any return, and a write only after a clear yes, using the read-back values.
 4. After a final outcome (return, opt-out or confirmed re-attempt) any new write is refused and the chat goes to the desk; an unclear or refused write also goes to the desk, never retried by guesswork.
 5. 42 new tests cover every outcome, STOP versus abuse, Sunday, wrong and unserviceable pincodes, an unclear yes, a change of mind and a write after a final outcome; 181 tests pass.
+
+**Conversation brain, piece 5: two rule changes from review**
+1. STOP now always sends the opt-out to the courier's system, even after a booked re-attempt or a return: legal requires it, and it doesn't change the delivery, which stays the conversation's outcome.
+2. The "no contradicting writes" rule now covers delivery writes only (re-attempt, address, prepaid, return); decisions C12, G1 and G5 are updated.
+3. Any return request now gets ONE message that is both the gentle check and the read-back, so "I never ordered this" then "Yes, correct" returns the parcel in 2 customer turns, as the samples expect (G4).
+4. The yes word list gained the samples' wording ("Yes, correct", "ஆம், சரி"), and steering back now records the outcome "redirect".
+5. Two samples are replayed word for word as tests: CONV004 (return, 2 turns) and CONV055 (wrong pincode 41102, corrected 411021, then yes: 3 turns); 183 tests pass.

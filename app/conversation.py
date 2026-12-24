@@ -34,7 +34,9 @@ from app.tms_client import PincodeRejected, TmsClient, TmsError, TmsUnavailable,
 
 log = logging.getLogger(__name__)
 
-WRITE_INTENTS = ("reattempt", "address_update", "prepaid", "rto", "opt_out")
+# Writes that change the delivery. Only these are blocked after a final outcome (C12, G5).
+# Opt-out is not one of them: STOP is always written, as legal requires (G1).
+DELIVERY_INTENTS = ("reattempt", "address_update", "prepaid", "rto")
 FINAL_OUTCOMES = ("rto", "opt_out", "reattempt")  # decision G5
 KNOWN_REASONS = ("CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED",
                  "CUSTOMER_REFUSED", "COD_NOT_READY")
@@ -163,7 +165,7 @@ class ConversationBrain:
         lang, ship = convo.language, self._shipment(convo)
         intent = u.intent
 
-        if intent in WRITE_INTENTS and convo.final_outcome:
+        if intent in DELIVERY_INTENTS and convo.final_outcome:
             return self._block_after_final(convo, intent)
         if intent == "reattempt":
             return self._collect_reattempt(convo, details)
@@ -173,18 +175,18 @@ class ConversationBrain:
             convo.pending, convo.state = {"intent": "prepaid"}, "confirming"
             return self._say(convo, [replies.text("readback_prepaid", lang, amount=_money(ship.cod_amount))])
         if intent == "rto":
-            if not convo.rto_checked:
-                convo.rto_checked, convo.state, convo.pending = True, "understanding", None
-                self._event(convo, "rto_checked_once")
-                return self._say(convo, [replies.text("rto_check", lang, brand=ship.brand, city=ship.city or "")])
-            convo.pending, convo.state = {"intent": "rto"}, "confirming"
-            return self._say(convo, [replies.text("readback_rto", lang, brand=ship.brand)])
+            # Ask once, never argue (G4): the gentle check and the read-back are ONE message,
+            # so "I never ordered this" then "Yes, correct" returns it in two customer turns.
+            convo.pending, convo.state, convo.rto_checked = {"intent": "rto"}, "confirming", True
+            self._event(convo, "rto_check_and_readback")
+            return self._say(convo, [replies.text("rto_check", lang, brand=ship.brand, city=ship.city or "")])
         if intent == "no_promise":
             convo.outcome = convo.outcome or "no_promise"
             return self._say(convo, [replies.text("no_promise", lang, brand=ship.brand)])
         # redirect (and anything else): steer back. The model's draft is used only if it is safe (G8).
         if convo.final_outcome:
             return self._say(convo, [replies.text("after_final", lang)])
+        convo.outcome = convo.outcome or "redirect"
         draft = unmask(u.draft_reply, tokens).strip()
         if draft and not has_tokens(draft) and not rules.contains_forbidden_promise(draft):
             return self._say(convo, [draft])
@@ -279,6 +281,7 @@ class ConversationBrain:
             return self._block_after_final(convo, intent)
         convo.state = "acting"
         self._event(convo, "readback_confirmed", {"intent": intent, "yes_from": yes_from})
+        self._event(convo, "tms_write_attempt", {"intent": intent})
         key, awb = self._api_key(convo), ship.awb
         try:
             if intent == "reattempt":
@@ -345,16 +348,13 @@ class ConversationBrain:
     # ------------------------------------------------------------------ endings
 
     def _opt_out(self, convo: Conversation, detected_by: str) -> list[str]:
-        """STOP: opt out at once, confirm once, then silence (G1)."""
+        """STOP: opt out at once, confirm once, then silence (G1). Always written to the TMS,
+        even after a final outcome: legal requires it, and it does not change the delivery."""
         ship, lang = self._shipment(convo), convo.language
         convo.silenced, convo.state, convo.pending = True, "closed", None
         self._remember_opt_out(ship)
         self._event(convo, "stop_requested", {"detected_by": detected_by})
-        if convo.final_outcome:
-            # A final outcome already happened (G5): no further TMS write; the desk sees it.
-            convo.status, convo.ops_reason = "ops_queue", "blocked_write"
-            self._event(convo, "write_blocked_after_final", {"intent": "opt_out", "final": convo.final_outcome})
-            return self._say(convo, [replies.text("stop_confirm", lang)])
+        self._event(convo, "tms_write_attempt", {"intent": "opt_out"})
         try:
             result = self.tms.opt_out(self._api_key(convo), ship.awb, convo.id)
         except WriteUnconfirmed as e:
@@ -368,7 +368,12 @@ class ConversationBrain:
             return self._say(convo, [replies.text("stop_confirm", lang)])
         self._event(convo, "tms_write_ok", {"intent": "opt_out", "confirmed_by": result.confirmed_by,
                                             "tries": result.tries})
-        convo.outcome, convo.final_outcome, convo.status = "opt_out", "opt_out", "opted_out"
+        writes = list((convo.outcome_fields or {}).get("writes", []))
+        convo.outcome_fields = {**(convo.outcome_fields or {}), "writes": writes + ["opt_out"]}
+        if not convo.final_outcome:
+            # After a booked delivery or a return, that stays the outcome: the rescue still counts.
+            convo.outcome, convo.final_outcome = "opt_out", "opt_out"
+        convo.status = "opted_out"
         convo.resolved_at = convo.resolved_at or self._now()
         return self._say(convo, [replies.text("stop_confirm", convo.language)])
 

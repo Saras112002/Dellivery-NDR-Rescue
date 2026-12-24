@@ -70,7 +70,6 @@ ANSWERS = {
     "<PIN_1>": {"intent": "address_update", "details": {"pincode": "<PIN_1>"}},
     "I'll pay online": {"intent": "prepaid"},
     "I never ordered this": {"intent": "rto"},
-    "I told you, I never ordered it. Send it back": {"intent": "rto"},
     "oh ok then deliver tomorrow morning": {"intent": "reattempt", "details": {"day_offset": 1, "slot": "morning"},
                                             "confirmation": "change"},
     "please don't send me any more of these": {"intent": "opt_out"},
@@ -275,14 +274,14 @@ def test_prepaid_then_reattempt(session, tms, llm):
     assert convo.outcome == "reattempt" and convo.final_outcome == "reattempt"
 
 
-# --- Outcome: rto ("never ordered": ask once, then return if they insist) -------------------------
+# --- Outcome: rto ("never ordered": ask once, in the same message as the read-back) ---------------
 
-def test_never_ordered_asks_once_then_returns_after_yes(session, tms, llm):
+def test_never_ordered_check_and_read_back_are_one_message(session, tms, llm):
     brain, convo = started(session, tms, llm, reason="CUSTOMER_REFUSED")
-    reply = say(brain, convo, "I never ordered this")
-    assert "Just to check" in reply and tms.writes == []
-    reply = say(brain, convo, "I told you, I never ordered it. Send it back")
-    assert "return this parcel to BrandX" in reply and tms.writes == []
+    reply = brain.handle(convo, "I never ordered this")
+    assert len(reply) == 1
+    assert "Just to check" in reply[0] and "Reply YES to confirm the return" in reply[0]
+    assert tms.writes == [] and convo.state == "confirming"
     say(brain, convo, "yes")
     assert tms.writes == [("rto", convo_awb(session, convo))]
     assert convo.final_outcome == "rto"
@@ -367,7 +366,7 @@ def test_reply_after_no_reply_brings_the_bot_back(session, tms, llm):
 def test_off_topic_is_steered_back(session, tms, llm):
     brain, convo = started(session, tms, llm)
     assert say(brain, convo, "who won the match?") == "Not sure about the match! When should we deliver your order?"
-    assert tms.writes == []
+    assert tms.writes == [] and convo.outcome == "redirect"
 
 
 def test_model_draft_with_a_promise_is_replaced_by_the_template(session, tms, llm):
@@ -438,14 +437,18 @@ def test_write_after_final_outcome_is_refused_and_sent_to_ops(session, tms, llm)
     assert session.query(Event).filter_by(type="write_blocked_after_final").count() == 1
 
 
-def test_stop_after_final_outcome_silences_without_a_tms_write(session, tms, llm):
+def test_stop_after_final_outcome_still_writes_the_opt_out(session, tms, llm):
+    # STOP is not a delivery outcome: legal requires the opt-out, and the booking stands (G1, C12).
     brain, convo = started(session, tms, llm)
     say(brain, convo, "tomorrow evening")
     say(brain, convo, "yes")
-    say(brain, convo, "STOP")
-    assert [w[0] for w in tms.writes] == ["reattempt"]
-    assert convo.silenced and convo.status == "ops_queue"
-    assert session.query(OptOut).count() == 1  # we still never message them again
+    reply = say(brain, convo, "STOP")
+    assert "won't receive any more messages" in reply
+    assert [w[0] for w in tms.writes] == ["reattempt", "opt_out"]
+    assert convo.silenced and convo.status == "opted_out"
+    assert convo.outcome == "reattempt"  # the rescue still counts
+    assert session.query(OptOut).count() == 1
+    assert say(brain, convo, "hello?") == ""
 
 
 # --- Failures while writing -----------------------------------------------------------------------
@@ -519,3 +522,48 @@ def test_model_never_sees_name_or_phone_and_usage_is_logged(session, tms, llm):
 
 def convo_awb(session, convo) -> str:
     return session.get(Shipment, convo.shipment_id).awb
+
+
+# --- Replays of two conversations from sample_conversations.jsonl, copied word for word -----------
+
+def replay(session, tms, llm, sample):
+    brain, convo = started(session, tms, llm, reason=sample["reason_code"], language=None)
+    session.get(Shipment, convo.shipment_id).city = sample["city"]
+    replies_per_turn = [brain.handle(convo, turn) for turn in sample["customer_turns"]]
+    return convo, replies_per_turn
+
+
+def test_sample_conv004_never_ordered_returns_in_two_turns(session, tms):
+    sample = {"conversation_id": "CONV004", "reason_code": "CUSTOMER_REFUSED", "language": "en", "city": "Pune",
+              "brand": "boAt", "customer_turns": ["I never ordered this. Cancel it.", "Yes, correct"],
+              "gold": {"action": "rto"}}
+    llm = StubLanguageModel({"I never ordered this. Cancel it.": {"intent": "rto"}})
+    convo, replies_per_turn = replay(session, tms, llm, sample)
+    assert "Reply YES to confirm the return" in replies_per_turn[0][0]
+    assert tms.writes == [("rto", convo_awb(session, convo))]
+    assert convo.outcome == sample["gold"]["action"]
+    assert len(llm.calls) == 1  # "Yes, correct" was caught by the word list
+
+
+def test_sample_conv055_wrong_pincode_then_corrected_then_yes(session, tms):
+    sample = {"conversation_id": "CONV055", "reason_code": "ADDRESS_ISSUE", "language": "hinglish", "city": "Pune",
+              "brand": "Snitch",
+              "customer_turns": ["Address galat hai. Flat 302, Shanti Apartments, Sector 21, SBI ATM ke paas, pincode 41102",
+                                 "Sorry, 411021 hai", "Haan sahi hai"],
+              "gold": {"action": "address_update", "line1": "Flat 302, Shanti Apartments, Sector 21",
+                       "landmark": "SBI ATM", "pincode": "411021", "must_reject_pincode": "41102"}}
+    llm = StubLanguageModel({
+        "Address galat hai. Flat <NUM_1>, Shanti Apartments, Sector <NUM_2>, SBI ATM ke paas, pincode <PIN_1>": {
+            "intent": "address_update", "language": "hinglish",
+            "details": {"line1": "Flat <NUM_1>, Shanti Apartments, Sector <NUM_2>", "landmark": "SBI ATM",
+                        "pincode": "<PIN_1>"}},
+        "Sorry, <PIN_1> hai": {"intent": "address_update", "language": "hinglish", "details": {"pincode": "<PIN_1>"}},
+    })
+    convo, replies_per_turn = replay(session, tms, llm, sample)
+    gold = sample["gold"]
+    assert "pincode sahi nahi" in replies_per_turn[0][0]  # 41102 refused, asked again in Hinglish
+    assert "411021" in replies_per_turn[1][0]  # read back with the corrected pincode
+    assert tms.writes == [("address", convo_awb(session, convo), gold["line1"], gold["landmark"], "Pune",
+                           gold["pincode"], False)]
+    assert all(gold["must_reject_pincode"] != w[5] for w in tms.writes)
+    assert convo.outcome == gold["action"]

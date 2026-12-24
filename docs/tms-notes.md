@@ -22,7 +22,8 @@ Each tenant gets its own copy of the 2,000 NDR events. Use the key as `Authoriza
 - **Default `per_page` is 50.**
 - At 50 per page, a full read is 40+ pages. At 30 requests a minute, that takes more than a minute, so the poller must pace itself.
 - An NDR record has the same fields as `ndr_events.jsonl`: `ndr_id, awb, brand, reason_code, courier_remark, attempt_no, attempted_at, payment_mode, cod_amount, customer{name, phone, preferred_language}, address{line1, city, pincode}, items[]`.
-- The record has no status field in a normal list, but **filtering by `awb=` adds `"status": "open"`** to the record.
+- The record has no status field in a normal list, but **filtering by `awb=` adds `"status"`** to the record.
+- **`awb=` without `status` finds the NDR whether it is open or closed** (checked 24 Dec on `DLVSA8A37619`, a closed one: one result, `"status": "closed"`). So the eval start endpoint finds any NDR with one call.
 - `attempted_at` is shifted to recent dates in each tenant.
 - **Order: oldest first, NOT newest first.** The original 2,000 come first (by `ndr_id`); newly created NDRs appear **at the end of the last page**.
 - **What moves an NDR to `status=closed`:** a scheduled re-attempt and RTO. Address update, prepaid (pending) and **opt-out stay `open`**. Because closed NDRs drop out of the open list, page positions shift, so "the last page I saw" is not stable.

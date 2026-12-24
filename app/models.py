@@ -58,7 +58,7 @@ class Conversation(Base):
     state: Mapped[str] = mapped_column(String(20), default="opening")
     # The choice being collected or read back, e.g. {"intent": "reattempt", "day_offset": 1, "slot": "evening"}.
     pending: Mapped[dict | None] = mapped_column(JSON)
-    rto_checked: Mapped[bool] = mapped_column(default=False)  # the one gentle "are you sure?" was asked (G4)
+    rto_checked: Mapped[bool] = mapped_column(default=False)  # the one return check + read-back was shown (G4)
     final_outcome: Mapped[str | None] = mapped_column(String(30))  # rto | opt_out | reattempt: no later writes (G5)
     # Why it is in the ops queue: no_reply | unserviceable | unconfirmed | blocked_write | write_refused | tms_unavailable
     ops_reason: Mapped[str | None] = mapped_column(String(30))
