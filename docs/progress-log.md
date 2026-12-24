@@ -119,3 +119,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The match is still exact, never "contains": "don't stop the delivery" or "mat bhejo kal, parso bhejo" never opt anyone out.
 4. Abuse is still checked first, so "message mat karo, bewakoof" is a polite close with no write; tests cover both.
 5. The replay now passes 61 of 300 (opt-out 15 of 15) with the stub; 224 tests pass.
+
+**Reminder timer job**
+1. `app/jobs.py` checks every 15 seconds for active conversations the bot owns where the customer has gone quiet since the bot's last message.
+2. After `REMINDER_AFTER_MIN` of silence it sends ONE reminder; after `OPS_QUEUE_AFTER_MIN` more it hands the chat to the ops queue as "no reply", and never messages again.
+3. It skips chats a human has taken over, silenced chats, finished chats and chats already with the desk; a customer reply restarts the clock, and a reply after the hand-over brings the bot back.
+4. The job starts with the app (`JOBS_ENABLED`), never runs two passes at once, and one failed pass doesn't stop the next; timers are 30 and 30 minutes by default, 1 and 1 on the live demo.
+5. APScheduler 3.11.4 (named in the project's stack) is pinned; 10 new tests set message times directly, so nothing really waits; 234 tests pass.

@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     # How customers reach a human, quoted in the close, STOP and hand-over messages.
     ops_contact: str = "our support team on 1800-000-0000"
 
+    # Reminder timers (B7): one reminder this many minutes after the bot's last message, then the ops
+    # queue this many minutes after that. Real-world values below; the live demo uses 1 and 1.
+    reminder_after_min: float = 30
+    ops_queue_after_min: float = 30
+    # Background jobs (reminders every 15 seconds, and the poller if enabled) run inside the app.
+    jobs_enabled: bool = True
+
     # Turns on the two judges' endpoints under /api/eval (app/eval_api.py). Off by default.
     eval_hooks_enabled: bool = False
 
