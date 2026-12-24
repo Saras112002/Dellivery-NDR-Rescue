@@ -18,7 +18,10 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.conversation import ConversationBrain
 from app.db import SessionLocal
+from app.llm import StubLanguageModel
 from app.models import Conversation, Message
+from app.poller import poll_once
+from app.tms_client import TmsClient
 from app.timeutils import as_utc
 
 log = logging.getLogger(__name__)
@@ -59,11 +62,33 @@ def _reminder_tick() -> None:
         log.exception("Reminder job failed")
 
 
+_poller_client: TmsClient | None = None
+
+
+def _poll_tick() -> None:
+    """One poller run with OUR key. Nobody waits on it, so it gets a long time budget; it still
+    shares the rate limiter with every other call on that key (C1)."""
+    global _poller_client
+    if _poller_client is None:
+        _poller_client = TmsClient(budget_seconds=600)
+    try:
+        with SessionLocal() as session:
+            # The opening message comes from templates; the model is only used for replies.
+            brain = ConversationBrain(session, _poller_client, StubLanguageModel())
+            poll_once(session, brain, settings.tms_api_key.get_secret_value())
+    except Exception:
+        log.exception("Poller run failed; the next run tries again")
+
+
 def start_scheduler() -> BackgroundScheduler:
     scheduler = BackgroundScheduler(timezone="UTC")
     # coalesce + max_instances=1: if a pass runs long, passes never pile up or overlap.
     scheduler.add_job(_reminder_tick, "interval", seconds=REMINDER_CHECK_SECONDS,
                       max_instances=1, coalesce=True, id="reminders")
+    if settings.poller_enabled and settings.tms_api_key.get_secret_value():
+        scheduler.add_job(_poll_tick, "interval", minutes=settings.poll_every_min, max_instances=1,
+                          coalesce=True, id="poller", next_run_time=datetime.now(timezone.utc))
     scheduler.start()
-    log.info("Background jobs started: reminders every %d seconds", REMINDER_CHECK_SECONDS)
+    log.info("Background jobs started: reminders every %d seconds; poller %s", REMINDER_CHECK_SECONDS,
+             f"every {settings.poll_every_min:g} minutes" if settings.poller_enabled else "off")
     return scheduler

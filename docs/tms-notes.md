@@ -4,7 +4,7 @@ Base URL: `https://d2fx6o52qv8n2b.cloudfront.net`. The pack's README listed `d1k
 
 The 23 Dec findings come from practice calls against **our own** tenant only (decision C8 in `docs/decisions.md`).
 They created 5 test NDRs named "Test Probe" in our tenant (AWBs `DLVSDF15E307`, `DLVSEB912A8E`,
-`DLVS784BD4F6`, `DLVS073D6E1A`, `DLVS43AF6E36`), plus `DLVSF5CE3D59`, `DLVS0239682B`, `DLVS2341F416` and `DLVSF7C20598` on 24 Dec, so our tenant had 2,009 NDRs. From then on, `scripts/one_parcel.py` creates one more test parcel each time it runs (first runs: `DLVSA8A37619`, `DLVS9B8C0A47`).
+`DLVS784BD4F6`, `DLVS073D6E1A`, `DLVS43AF6E36`), plus `DLVSF5CE3D59`, `DLVS0239682B`, `DLVS2341F416` and `DLVSF7C20598` on 24 Dec, so our tenant had 2,009 NDRs. From then on, `scripts/one_parcel.py` creates one more test parcel each time it runs (first runs: `DLVSA8A37619`, `DLVS9B8C0A47`). The poller's live check on 24 Dec created `DLVS0D163CB9` ("Poller Check").
 
 ## Create a key
 `POST /v1/sandbox/tenants` with `{"name": "..."}` returns:
@@ -27,6 +27,7 @@ Each tenant gets its own copy of the 2,000 NDR events. Use the key as `Authoriza
 - `attempted_at` is shifted to recent dates in each tenant.
 - **Order: oldest first, NOT newest first.** The original 2,000 come first (by `ndr_id`); newly created NDRs appear **at the end of the last page**.
 - **What moves an NDR to `status=closed`:** a scheduled re-attempt and RTO. Address update, prepaid (pending) and **opt-out stay `open`**. Because closed NDRs drop out of the open list, page positions shift, so "the last page I saw" is not stable.
+- **Poller checked live (24 Dec):** the first run read 41 pages (2,006 open NDRs) in 65 seconds at our rate limit; after one new test NDR, the next run found it with exactly 2 calls (page 1 for the count, then page 41).
 - **Consequence for the poller:** new NDRs are found by reading from the **last** page backwards until a page holds only NDRs we have already seen. Opt-outs stay in the open list, so the poller must check our own opt-out table.
 
 ## Get one shipment

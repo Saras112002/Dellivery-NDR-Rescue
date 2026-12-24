@@ -15,8 +15,14 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import COOKIE_NAME, SESSION_SECONDS, check_password, desk_user, make_session, read_session
-from app.deps import get_session
+from app.config import settings
+from app.conversation import ConversationBrain
+from app.crypto import fingerprint
+from app.deps import get_brain, get_session
 from app.metrics import compute_metrics
+from app.poller import start_chat
+from app.shipments import save_shipment
+from app.tms_client import TmsError, TmsUnavailable
 from app.models import Conversation, Event, LlmUsage, Message, Shipment
 from app.timeutils import IST, as_utc
 
@@ -44,6 +50,10 @@ class Login(BaseModel):
 
 class Reply(BaseModel):
     text: str
+
+
+class StartChat(BaseModel):
+    awb: str
 
 
 def page_user(request: Request) -> str | None:
@@ -181,3 +191,26 @@ def metrics_page(request: Request, session: Session = Depends(get_session)):
     if user is None:
         return to_login()
     return templates.TemplateResponse(request, "console_metrics.html", {"user": user, "m": compute_metrics(session)})
+
+
+@router.post("/api/start")
+def start_chat_for_awb(body: StartChat, user: str = Depends(desk_user),
+                       brain: ConversationBrain = Depends(get_brain)):
+    """B1: start a chat for a failed delivery in OUR sandbox, e.g. one saved by the poller's first run.
+    If that shipment already has an open chat, return it instead of starting a second one."""
+    session, api_key, awb = brain.db, settings.tms_api_key.get_secret_value(), body.awb.strip()
+    ship = session.query(Shipment).filter_by(tenant_ref=fingerprint(api_key), awb=awb).one_or_none()
+    if ship is None:
+        try:
+            ndr = brain.tms.find_ndr(api_key, awb)
+        except (TmsError, TmsUnavailable):
+            raise HTTPException(status_code=502, detail="Could not reach the courier's system; try again")
+        if ndr is None:
+            raise HTTPException(status_code=404, detail=f"No failed delivery found for {awb}")
+        ship = save_shipment(session, api_key, ndr)
+    open_chat = (session.query(Conversation).filter_by(shipment_id=ship.id)
+                 .filter(Conversation.status.in_(("active", "ops_queue"))).first())
+    if open_chat:
+        return {"conversation_id": open_chat.id, "existing": True}
+    convo = start_chat(session, brain, ship, f"console:{user}")
+    return {"conversation_id": convo.id, "existing": False}

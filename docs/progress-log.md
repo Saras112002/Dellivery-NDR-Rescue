@@ -161,3 +161,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Rupees per rescue is the total language-model cost divided by rescued; each number sits next to the client's target (under 2 hours, under 30 minutes, under Rs 10) and a one-line definition.
 4. `app/metrics.py` computes everything in one function, so it is tested on its own with a hand-made set of conversations; one shared helper now handles SQLite's times without a zone.
 5. 3 new tests; 264 tests pass.
+
+**Poller**
+1. `app/poller.py` runs every 5 minutes inside the app when `POLLER_ENABLED=true`, using only our own key; the first run saves every existing failed delivery and starts no chats (B1).
+2. Later runs read page 1 for the page count, then read backwards from the last page and stop at the first page holding a delivery we already know (C13), so a normal run costs 2 calls even though closed deliveries drop out of the list.
+3. Each new delivery is saved, gets a conversation and its opening message; a customer who said STOP on an earlier parcel gets none; the poller never writes to the courier's system.
+4. The console list has a "Start a chat" box for any failed delivery in our sandbox, and returns the open chat instead of starting a second one.
+5. Checked live on our sandbox: the first run saved 2,006 deliveries from 41 pages in 65 seconds, and a new test parcel was then found with exactly 2 calls; 9 new tests; 273 tests pass.

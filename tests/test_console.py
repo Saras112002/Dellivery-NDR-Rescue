@@ -203,3 +203,33 @@ def test_metrics_page_shows_targets(db):
     add_conversation(db, "AWB-M")
     html = signed_in().get("/console/metrics").text
     assert "Median time to resolve" in html and "under 2 hours" in html and "under Rs 10" in html
+
+
+# --- Start a chat for a saved failed delivery (B1) -------------------------------------------------
+
+@pytest.fixture
+def our_sandbox(db, monkeypatch):
+    from scripts.pretend_tms import PretendTms, make_ndr
+    monkeypatch.setattr(settings, "tms_api_key", SecretStr("tms_our_key"))
+    tms = PretendTms({"DLVS1": make_ndr("DLVS1", "CUSTOMER_NOT_REACHABLE")})
+    app.dependency_overrides[deps.get_tms] = lambda: tms
+    return tms
+
+
+def test_start_chat_by_tracking_number(db, our_sandbox):
+    asha = signed_in()
+    r = asha.post("/console/api/start", json={"awb": "DLVS1"})
+    assert r.status_code == 200 and r.json()["existing"] is False
+    assert our_sandbox.keys_used == ["tms_our_key"]  # our own key, never a judge's
+    view = asha.get(f"/console/conversations/{r.json()['conversation_id']}").text
+    assert "couldn&#39;t reach you" in view or "couldn't reach you" in view
+    again = asha.post("/console/api/start", json={"awb": "DLVS1"}).json()
+    assert again == {"conversation_id": r.json()["conversation_id"], "existing": True}  # no second chat
+
+
+def test_start_chat_for_an_unknown_tracking_number(db, our_sandbox):
+    assert signed_in().post("/console/api/start", json={"awb": "NOPE"}).status_code == 404
+
+
+def test_start_chat_needs_a_signed_in_user(db, our_sandbox):
+    assert TestClient(app).post("/console/api/start", json={"awb": "DLVS1"}).status_code == 401

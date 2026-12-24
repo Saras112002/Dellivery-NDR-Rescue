@@ -19,6 +19,7 @@ class PretendTms:
         self.writes: list[tuple] = []
         self.keys_used: list[str] = []
         self.pincode_checks: list[str] = []
+        self.pages_read: list[int] = []
 
     def _write(self, api_key, *call):
         self.keys_used.append(api_key)
@@ -54,6 +55,23 @@ class PretendTms:
         if api_key == "tms_bad_key":
             raise TmsError(401, "UNAUTHORIZED", "invalid API key")
         return self.ndrs.get(awb)
+
+    def get_ndr_page(self, api_key, page=1, status="open", per_page=50):
+        """The NDR list in insertion order (oldest first, like the real TMS), one page at a time."""
+        self.keys_used.append(api_key)
+        self.pages_read.append(page)
+        records = list(self.ndrs.values())
+        start = (page - 1) * per_page
+        has_more = start + per_page < len(records)
+        return {"data": records[start:start + per_page], "page": page, "per_page": per_page,
+                "total": len(records), "next_page": page + 1 if has_more else None}
+
+    def iter_ndrs(self, api_key, status="open", per_page=50):
+        page = 1
+        while page:
+            body = self.get_ndr_page(api_key, page=page, status=status, per_page=per_page)
+            yield from body["data"]
+            page = body["next_page"]
 
     def writes_for(self, awb: str) -> list[tuple]:
         return [w for w in self.writes if w[1] == awb]

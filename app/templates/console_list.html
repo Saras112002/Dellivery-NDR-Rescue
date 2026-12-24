@@ -16,6 +16,10 @@
   <a href="/console">clear filters</a>
   <span class="muted" style="float: right;">Refreshes every 15 seconds · newest {{ limit }} shown</span>
 </form>
+<form id="start" class="card">
+  Start a chat for a failed delivery in our sandbox:
+  <input id="awb" placeholder="Tracking number"> <button>Start chat</button> <span id="error" class="error"></span>
+</form>
 <table>
   <tr><th>Started (IST)</th><th>Tracking number</th><th>Brand</th><th>Reason</th><th>Language</th>
       <th>Status</th><th>Outcome</th><th>With</th></tr>
@@ -35,5 +39,15 @@
   <tr><td colspan="8" class="muted">No conversations match.</td></tr>
   {% endfor %}
 </table>
-<script>setTimeout(() => location.reload(), 15000);</script>
+<script>
+  document.getElementById("start").onsubmit = async e => {
+    e.preventDefault();
+    const r = await postJson("/console/api/start", {awb: document.getElementById("awb").value});
+    const body = await r.json();
+    if (r.ok) location.href = "/console/conversations/" + body.conversation_id;
+    else document.getElementById("error").textContent = body.detail;
+  };
+  // Refresh for new chats, but not while the desk is typing a tracking number.
+  setInterval(() => { if (!document.getElementById("awb").value) location.reload(); }, 15000);
+</script>
 {% endblock %}

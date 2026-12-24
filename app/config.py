@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # Background jobs (reminders every 15 seconds, and the poller if enabled) run inside the app.
     jobs_enabled: bool = True
 
+    # The poller (B1, B2, C13): reads OUR sandbox's failed-delivery list with TMS_API_KEY every few
+    # minutes and starts a chat for each new one. Off by default so tests and local runs never call out.
+    poller_enabled: bool = False
+    poll_every_min: float = 5
+
     # Desk users for the ops console (B6): "name:password,name:password". Names: letters, digits, _ or -.
     ops_users: SecretStr = SecretStr("")
 
