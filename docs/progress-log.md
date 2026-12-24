@@ -189,3 +189,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. If both tries fail, the customer hears "our team will reply here shortly" and the chat goes to the desk as `model_unavailable`; the stage and pending choice are kept, so the customer's next message tries again (G10 updated).
 4. Tokens and rupee cost are logged for every call (OpenRouter's reported cost times `USD_TO_INR`, or the listed prices if no cost comes back); the model now also gets today's date in Indian time to work out day offsets.
 5. The app switches to it automatically once `OPENROUTER_API_KEY` is set; 14 new tests use faked HTTP responses (no key, no network); 288 tests pass.
+
+**ARCHITECTURE.md, first draft**
+1. A diagram (drawn by GitHub from Mermaid text) shows the one app process: poller, reminder job, conversation brain, masking, TMS client, judges' endpoints, web chat and console, with the TMS, the model and the database around it.
+2. "One customer message, step by step" walks through who decides, the code-first checks, masking, the model call, the rules, the read-back, the exactly-once write and the timeline.
+3. The data model table describes each of the six tables and states that full phone numbers and addresses never enter our database.
+4. The trade-offs table gives each main choice, why it was made, and what it costs.
+5. The assumptions (30 seconds per request, how "no reply" is tested, Indian-time "today") are listed for the judges.
