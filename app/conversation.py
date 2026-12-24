@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from app import replies, rules
 from app.config import settings
 from app.crypto import decrypt_key
-from app.llm import LanguageModel, Understanding
+from app.llm import SLOTS, LanguageModel, Understanding
 from app.masking import has_tokens, looks_like_address, mask, unmask, unmask_details
 from app.models import Conversation, Event, LlmUsage, Message, OptOut, Shipment
 from app.timeutils import allowed_reattempt_dates
@@ -52,6 +52,10 @@ class ConversationBrain:
 
     # ------------------------------------------------------------------ public entry points
 
+    def now(self) -> datetime:
+        """The current time as this brain sees it (fixed in tests)."""
+        return self._now()
+
     def start(self, convo: Conversation) -> list[str]:
         """Send the opening message for this conversation's NDR."""
         ship = self._shipment(convo)
@@ -68,8 +72,10 @@ class ConversationBrain:
         self._event(convo, "conversation_started", {"reason_code": ship.reason_code, "language": convo.language})
         return self._say(convo, [opening])
 
-    def handle(self, convo: Conversation, text: str) -> list[str]:
-        """Deliver one customer message; returns the bot's replies (possibly none)."""
+    def handle(self, convo: Conversation, text: str, choice: dict | None = None) -> list[str]:
+        """Deliver one customer message; returns the bot's replies (possibly none).
+        `choice` comes only from a tapped date or slot button on the chat page, e.g. {"day_offset": 1}
+        or {"slot": "evening"}: an exact choice needs no model call. Code still checks it."""
         self.db.add(Message(conversation_id=convo.id, sender="customer", text=text))
         convo.last_customer_message_at = self._now()
         self._event(convo, "message_in", {"length": len(text)})  # the text itself is in messages, not here
@@ -93,9 +99,15 @@ class ConversationBrain:
         if convo.state == "confirming" and convo.pending and rules.is_clear_yes(text):
             return self._act(convo, "word_list")  # a short, plain yes needs no model call (G6)
 
-        u, masked_text, tokens = self._understand(convo, text)
+        button = _button_choice(choice)
+        if button:
+            u, masked_text, tokens = Understanding(language=convo.language, intent="reattempt",
+                                                   details=button), text, {}
+            self._event(convo, "button_choice", button)
+        else:
+            u, masked_text, tokens = self._understand(convo, text)
+            convo.language = rules.script_language(text) or u.language or convo.language
         details = unmask_details(u.details, tokens)
-        convo.language = rules.script_language(text) or u.language or convo.language
 
         if u.intent == "close_politely":
             return self._close_after_abuse(convo, "model")
@@ -435,6 +447,19 @@ class ConversationBrain:
     def _remember_opt_out(self, ship: Shipment) -> None:
         if ship.phone_hash and not self._opted_out_before(ship):
             self.db.add(OptOut(tenant_ref=ship.tenant_ref, phone_hash=ship.phone_hash, awb=ship.awb))
+
+
+def _button_choice(choice: dict | None) -> dict:
+    """Keep only a valid day offset (0 to 14) or slot from a button; anything else is ignored.
+    The date rules (IST, never Sunday) are still applied later, as for a typed date."""
+    if not isinstance(choice, dict):
+        return {}
+    kept = {}
+    if isinstance(choice.get("day_offset"), int) and 0 <= choice["day_offset"] <= 14:
+        kept["day_offset"] = choice["day_offset"]
+    if choice.get("slot") in SLOTS:
+        kept["slot"] = choice["slot"]
+    return kept
 
 
 def _money(amount) -> str:

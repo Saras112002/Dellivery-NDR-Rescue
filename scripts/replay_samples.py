@@ -40,7 +40,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from pydantic import SecretStr  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
-from app import eval_api  # noqa: E402
+from app import deps  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.conversation import ConversationBrain  # noqa: E402
 from app.db import Base, make_engine  # noqa: E402
@@ -105,9 +105,9 @@ def replay(samples: list[dict], llm=None) -> list[dict]:
             settings.eval_hooks_enabled = True
             if not settings.key_encryption_secret.get_secret_value():
                 settings.key_encryption_secret = SecretStr(Fernet.generate_key().decode())  # this run only
-            app.dependency_overrides = {eval_api.get_session: session_override, eval_api.get_tms: lambda: tms,
-                                        eval_api.get_language_model: lambda: llm,
-                                        eval_api.get_clock: lambda: (lambda: NOW)}
+            app.dependency_overrides = {deps.get_session: session_override, deps.get_tms: lambda: tms,
+                                        deps.get_language_model: lambda: llm,
+                                        deps.get_clock: lambda: (lambda: NOW)}
             client = TestClient(app)
             results = [_replay_one(client, Session, tms, llm, sample) for sample in samples]
         finally:

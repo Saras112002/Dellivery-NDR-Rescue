@@ -11,19 +11,16 @@ a worker thread, so a slow TMS call blocks only this request, and the reply wait
 The judges' key arrives only in the first call. It is stored Fernet-encrypted on the conversation
 (app/crypto.py) and decrypted only when a TMS call needs it. It is never logged or returned.
 """
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.config import settings
 from app.conversation import ConversationBrain
 from app.crypto import encrypt_key
-from app.db import SessionLocal
-from app.llm import StubLanguageModel
+from app.deps import get_brain
 from app.models import Conversation, Event
 from app.shipments import save_shipment
-from app.tms_client import TmsClient, TmsError, TmsUnavailable
+from app.tms_client import TmsError, TmsUnavailable
 
 
 class StartRequest(BaseModel):
@@ -41,38 +38,6 @@ def require_eval_enabled():
 
 
 router = APIRouter(prefix="/api/eval", dependencies=[Depends(require_eval_enabled)])
-
-
-# --- Dependencies. Tests and the replay script swap these with app.dependency_overrides. ---------
-
-def get_session():
-    with SessionLocal() as session:
-        yield session
-
-
-_tms_client: TmsClient | None = None
-
-
-def get_tms():
-    """One shared client, so every request uses the same rate limiter (C1)."""
-    global _tms_client
-    if _tms_client is None:
-        _tms_client = TmsClient()
-    return _tms_client
-
-
-def get_language_model():
-    # The stub until the OpenRouter model exists; it then plugs in here, behind the same method.
-    return StubLanguageModel()
-
-
-def get_clock():
-    return lambda: datetime.now(timezone.utc)
-
-
-def get_brain(session=Depends(get_session), tms=Depends(get_tms), llm=Depends(get_language_model),
-              now=Depends(get_clock)) -> ConversationBrain:
-    return ConversationBrain(session, tms, llm, now=now)
 
 
 def _texts(messages: list[str]) -> list[dict]:

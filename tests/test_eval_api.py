@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy.orm import sessionmaker
 
-from app import eval_api
+from app import deps
 from app.config import settings
 from app.crypto import decrypt_key, fingerprint
 from app.db import Base, make_engine
@@ -41,10 +41,10 @@ def setup(tmp_path, monkeypatch):
     llm = StubLanguageModel({
         "tomorrow evening": {"intent": "reattempt", "details": {"day_offset": 1, "slot": "evening"}}})
     app.dependency_overrides = {
-        eval_api.get_session: session_override,
-        eval_api.get_tms: lambda: tms,
-        eval_api.get_language_model: lambda: llm,
-        eval_api.get_clock: lambda: (lambda: NOW),
+        deps.get_session: session_override,
+        deps.get_tms: lambda: tms,
+        deps.get_language_model: lambda: llm,
+        deps.get_clock: lambda: (lambda: NOW),
     }
     yield TestClient(app), tms, Session
     app.dependency_overrides = {}

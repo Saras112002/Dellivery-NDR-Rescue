@@ -126,3 +126,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. It skips chats a human has taken over, silenced chats, finished chats and chats already with the desk; a customer reply restarts the clock, and a reply after the hand-over brings the bot back.
 4. The job starts with the app (`JOBS_ENABLED`), never runs two passes at once, and one failed pass doesn't stop the next; timers are 30 and 30 minutes by default, 1 and 1 on the live demo.
 5. APScheduler 3.11.4 (named in the project's stack) is pinned; 10 new tests set message times directly, so nothing really waits; 234 tests pass.
+
+**Web chat page with date and slot buttons**
+1. `/chat/{id}` is a WhatsApp-style page for one conversation; there is no login because the conversation number is random and unguessable, and only that customer gets the link.
+2. While the bot is collecting a day, the page shows buttons for the allowed days only (today to 3 days ahead, never Sunday) and the three slots; during a read-back it shows just "Yes"; finished or silenced chats show none.
+3. A tapped button sends an exact choice that skips the language model, so booking by buttons works even before we have a model key; code still checks the date and still needs the yes before writing.
+4. The page asks for new messages every 3 seconds, so reminders and the desk's messages appear on their own; messages are shown as plain text, so they can never inject code into the page.
+5. Shared web building blocks moved to `app/deps.py`; Jinja2 3.1.6 (named in the stack) is pinned; 7 new tests; 241 tests pass.
