@@ -13,47 +13,10 @@ from app.conversation import ConversationBrain
 from app.db import Base, make_engine
 from app.llm import StubLanguageModel
 from app.models import Conversation, Event, LlmUsage, Message, OptOut, Shipment
-from app.tms_client import TmsError, WriteResult, WriteUnconfirmed
+from app.tms_client import TmsError, WriteUnconfirmed
+from scripts.pretend_tms import PretendTms
 
 NOW = datetime(2026, 12, 24, 4, 30, tzinfo=timezone.utc)
-
-
-class PretendTms:
-    """Records every write. Pincodes: 411001 fine, 999999 invalid, 560001 valid but not served."""
-
-    PINCODES = {"411001": (True, True), "999999": (False, False), "560001": (True, False)}
-
-    def __init__(self, fail_with: Exception | None = None):
-        self.writes: list[tuple] = []
-        self.pincode_checks: list[str] = []
-        self.fail_with = fail_with
-
-    def _write(self, *call):
-        if self.fail_with:
-            raise self.fail_with
-        self.writes.append(call)
-        return WriteResult({"status": "ok"}, "reply", 1, "key")
-
-    def reattempt(self, api_key, awb, conversation_id, date, slot, note=""):
-        return self._write("reattempt", awb, date, slot)
-
-    def update_address(self, api_key, awb, conversation_id, line1, landmark, city, pincode,
-                       check_pincode_first=True):
-        return self._write("address", awb, line1, landmark, city, pincode, check_pincode_first)
-
-    def switch_to_prepaid(self, api_key, awb, conversation_id):
-        return self._write("prepaid", awb)
-
-    def return_to_brand(self, api_key, awb, conversation_id, reason):
-        return self._write("rto", awb)
-
-    def opt_out(self, api_key, awb, conversation_id):
-        return self._write("opt_out", awb)
-
-    def check_pincode(self, api_key, pincode):
-        self.pincode_checks.append(pincode)
-        valid, serviceable = self.PINCODES.get(pincode, (True, True))
-        return {"pincode": pincode, "valid": valid, "serviceable": serviceable}
 
 
 # What the stub model answers, per masked customer message.

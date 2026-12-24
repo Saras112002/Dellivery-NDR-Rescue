@@ -337,6 +337,13 @@ class TmsClient:
         The list is oldest first; new NDRs appear at the end (docs/tms-notes.md)."""
         return self._request(api_key, "GET", "/v1/ndr", {"status": status, "page": page, "per_page": per_page})
 
+    def find_ndr(self, api_key: str, awb: str) -> dict | None:
+        """The NDR record for one AWB, or None if the TMS has none. Without a status filter the TMS
+        finds it whether open or closed, so this is always one call (docs/tms-notes.md)."""
+        page = self._request(api_key, "GET", "/v1/ndr", {"awb": awb})
+        matches = [ndr for ndr in page.get("data", []) if ndr.get("awb") == awb]
+        return matches[0] if matches else None
+
     def get_shipment(self, api_key: str, awb: str) -> dict:
         """The shipment record: status, next_attempt, address, payment_mode, opted_out, timeline."""
         return self._request(api_key, "GET", f"/v1/shipments/{awb}")

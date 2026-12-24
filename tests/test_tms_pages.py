@@ -86,3 +86,19 @@ def test_error_reply_becomes_a_clear_error(clock):
     assert caught.value.code == "UNAUTHORIZED"
     assert KEY not in str(caught.value)  # the key never appears in the error
 
+
+
+def test_find_ndr_is_one_call_without_a_status_filter(clock):
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        awb = request.url.params["awb"]
+        data = [{"awb": awb, "status": "closed"}] if awb == "DLVS1" else []
+        return httpx.Response(200, json={"data": data, "page": 1, "per_page": 50, "total": len(data),
+                                         "next_page": None})
+
+    client = make_client(handler, clock)
+    assert client.find_ndr(KEY, "DLVS1") == {"awb": "DLVS1", "status": "closed"}
+    assert client.find_ndr(KEY, "MISSING") is None
+    assert len(seen) == 2 and "status" not in seen[0].url.params  # open or closed, one call each

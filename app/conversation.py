@@ -400,6 +400,7 @@ class ConversationBrain:
     def _say(self, convo: Conversation, messages: list[str]) -> list[str]:
         for m in messages:
             self.db.add(Message(conversation_id=convo.id, sender="bot", text=m))
+            self._event(convo, "message_out", {"length": len(m), "state": convo.state})
         self.db.commit()
         return messages
 

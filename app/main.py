@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app import models  # noqa: F401  (importing registers the tables on Base)
+from app import eval_api, models  # noqa: F401  (importing models registers the tables on Base)
 from app.db import Base, engine
 
 
@@ -15,6 +15,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+app.include_router(eval_api.router)  # answers 404 unless EVAL_HOOKS_ENABLED=true
 
 
 @app.get("/health")

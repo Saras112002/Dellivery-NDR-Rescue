@@ -91,3 +91,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Any return request now gets ONE message that is both the gentle check and the read-back, so "I never ordered this" then "Yes, correct" returns the parcel in 2 customer turns, as the samples expect (G4).
 4. The yes word list gained the samples' wording ("Yes, correct", "ஆம், சரி"), and steering back now records the outcome "redirect".
 5. Two samples are replayed word for word as tests: CONV004 (return, 2 turns) and CONV055 (wrong pincode 41102, corrected 411021, then yes: 3 turns); 183 tests pass.
+
+**Judges' endpoints and the timeline**
+1. `app/eval_api.py` adds the two endpoints with the exact names and shapes from CLAUDE.md: start a conversation from a tracking number and the judges' key, and deliver one customer message, replying only after any write is done.
+2. Starting reads the failed delivery with one call (`find_ndr`, which finds it open or closed), saves it as a shipment row through `app/shipments.py`, and stores the judges' key encrypted on the conversation.
+3. We keep only the last 4 digits of the phone plus a keyed fingerprint for opt-outs, so the full number never enters our database; the endpoints answer 404 unless `EVAL_HOOKS_ENABLED=true`.
+4. The timeline now records every step in order: delivery seen, conversation started, each message in and out, model call, read-back confirmed, write attempt and write result, with no key, phone or address in it.
+5. A shared pretend courier system (`scripts/pretend_tms.py`) records which key made each write; tests prove the write used the judges' key; 194 tests pass.

@@ -51,3 +51,13 @@ def test_settings_never_print_secrets():
     assert "tms_abc" not in repr(s) and "tms_abc" not in str(s)
     assert SECRET not in repr(s)
     assert s.tms_api_key.get_secret_value() == "tms_abc"
+
+
+def test_phone_fingerprint_ignores_formatting_and_needs_the_secret():
+    from app.crypto import hash_phone
+    assert hash_phone("+91 98765 43210", SECRET) == hash_phone("9876543210", SECRET)
+    assert hash_phone("9876543210", SECRET) != hash_phone("9876543211", SECRET)
+    assert hash_phone("9876543210", SECRET) != hash_phone("9876543210", Fernet.generate_key().decode())
+    assert "9876543210" not in hash_phone("9876543210", SECRET)
+    with pytest.raises(RuntimeError):
+        hash_phone("9876543210", "")

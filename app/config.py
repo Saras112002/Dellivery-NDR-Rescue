@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # How customers reach a human, quoted in the close, STOP and hand-over messages.
     ops_contact: str = "our support team on 1800-000-0000"
 
+    # Turns on the two judges' endpoints under /api/eval (app/eval_api.py). Off by default.
+    eval_hooks_enabled: bool = False
+
     # SQLite file locally; on Render this is set to the Neon Postgres URL.
     database_url: str = "sqlite:///./local.db"
 

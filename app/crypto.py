@@ -7,6 +7,8 @@ plain secret in the database.
 Never log the key, the decrypted value, or the encryption secret.
 """
 import hashlib
+import hmac
+import re
 
 from cryptography.fernet import Fernet
 
@@ -18,6 +20,18 @@ def fingerprint(api_key: str) -> str:
     but the key cannot be recovered from it. Used as shipments.tenant_ref, as the rate
     limiter's key, and (first 8 characters) in logs."""
     return hashlib.sha256(api_key.encode()).hexdigest()
+
+
+def hash_phone(phone: str, secret: str | None = None) -> str:
+    """Keyed fingerprint of a phone number, to remember an opt-out without storing the number.
+    A plain sha256 would not be enough: there are only about 10 billion phone numbers, so anyone
+    could hash them all and match. Keying it with KEY_ENCRYPTION_SECRET stops that.
+    Only the last 10 digits count, so "+91 98765 43210" and "9876543210" match."""
+    secret = secret if secret is not None else settings.key_encryption_secret.get_secret_value()
+    if not secret:
+        raise RuntimeError("KEY_ENCRYPTION_SECRET is not set; cannot fingerprint phone numbers.")
+    digits = re.sub(r"\D", "", phone or "")[-10:]
+    return hmac.new(secret.encode(), digits.encode(), hashlib.sha256).hexdigest()
 
 
 def _fernet(secret: str | None = None) -> Fernet:
