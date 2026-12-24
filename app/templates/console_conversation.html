@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ ship.awb }}{% endblock %}
+{% block content %}
+<p><a href="/console">&larr; all conversations</a></p>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+  <div class="card">
+    <h3>{{ ship.awb }} · {{ ship.brand }}</h3>
+    <table>
+      <tr><th>Failure reason</th><td>{{ ship.reason_code }} (attempt {{ ship.attempt_no }})</td></tr>
+      <tr><th>Courier remark</th><td>{{ ship.courier_remark or "" }}</td></tr>
+      <tr><th>Customer</th><td>{{ ship.customer_name or "" }}, phone ending {{ ship.phone_last4 or "?" }}, {{ ship.city or "" }}</td></tr>
+      <tr><th>Payment</th><td>{{ ship.payment_mode }} {% if ship.cod_amount %}Rs {{ ship.cod_amount }}{% endif %}</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3>Conversation</h3>
+    <table>
+      <tr><th>Status</th><td><span class="pill {{ convo.status }}">{{ convo.status }}</span>
+          {% if convo.ops_reason %}<span class="muted">{{ convo.ops_reason }}</span>{% endif %}</td></tr>
+      <tr><th>Stage</th><td>{{ convo.state }}</td></tr>
+      <tr><th>Outcome</th><td>{{ convo.outcome or "" }}</td></tr>
+      <tr><th>Language</th><td>{{ convo.language or "" }}</td></tr>
+      <tr><th>With</th><td>{{ convo.assigned_to }}</td></tr>
+      <tr><th>Model cost</th><td>Rs {{ "%.2f" | format(cost) }}</td></tr>
+      <tr><th>Customer link</th><td><a href="/chat/{{ convo.id }}" target="_blank">/chat/{{ convo.id }}</a></td></tr>
+    </table>
+    <p>
+      {% if convo.assigned_to == "bot" %}
+        <button onclick="act('takeover')">Take over</button>
+      {% else %}
+        <button onclick="act('release')">Hand back to the bot</button>
+      {% endif %}
+      <span id="error" class="error"></span>
+    </p>
+  </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+  <div class="card">
+    <h3>Messages</h3>
+    {% for m in messages %}
+      <p><strong>{{ m.sender }}</strong> <span class="muted">{{ m.created_at | ist }}</span><br>{{ m.text }}</p>
+    {% else %}
+      <p class="muted">No messages yet.</p>
+    {% endfor %}
+    {% if convo.assigned_to == user and convo.status != "opted_out" %}
+      <form id="reply"><input id="text" style="width: 75%;" placeholder="Reply as {{ user }}"> <button>Send</button></form>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3>Timeline</h3>
+    <table>
+      {% for e in events %}
+      <tr><td class="muted">{{ e.created_at | ist }}</td><td>{{ e.type }}</td>
+          <td class="muted">{{ e.detail | tojson if e.detail else "" }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+<script>
+  const base = "/console/api/conversations/" + {{ convo.id | tojson }} + "/";
+  async function act(name) {
+    const r = await postJson(base + name);
+    if (r.ok) location.reload(); else document.getElementById("error").textContent = (await r.json()).detail;
+  }
+  const form = document.getElementById("reply");
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const r = await postJson(base + "reply", {text: document.getElementById("text").value});
+    if (r.ok) location.reload(); else document.getElementById("error").textContent = (await r.json()).detail;
+  };
+</script>
+{% endblock %}

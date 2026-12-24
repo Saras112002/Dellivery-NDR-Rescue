@@ -14,9 +14,9 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.auth import COOKIE_NAME, SESSION_SECONDS, check_password, make_session, read_session
+from app.auth import COOKIE_NAME, SESSION_SECONDS, check_password, desk_user, make_session, read_session
 from app.deps import get_session
-from app.models import Conversation, Shipment
+from app.models import Conversation, Event, LlmUsage, Message, Shipment
 from app.timeutils import IST
 
 log = logging.getLogger(__name__)
@@ -41,6 +41,10 @@ templates.env.filters["ist"] = ist
 class Login(BaseModel):
     name: str
     password: str
+
+
+class Reply(BaseModel):
+    text: str
 
 
 def page_user(request: Request) -> str | None:
@@ -98,3 +102,75 @@ def conversation_list(request: Request, status: str = "", reason: str = "", bran
     chosen = {"status": status, "reason": reason, "brand": brand, "language": language}
     return templates.TemplateResponse(request, "console_list.html", {
         "user": user, "rows": rows, "options": options, "chosen": chosen, "limit": LIST_LIMIT})
+
+
+# --- One conversation: details, messages, timeline, takeover --------------------------------------
+
+def _get_conversation(session: Session, conversation_id: str) -> Conversation:
+    convo = session.get(Conversation, conversation_id)
+    if convo is None:
+        raise HTTPException(status_code=404, detail="Unknown conversation")
+    return convo
+
+
+def _event(session: Session, convo: Conversation, type_: str, detail: dict) -> None:
+    session.add(Event(shipment_id=convo.shipment_id, conversation_id=convo.id, type=type_, detail=detail))
+
+
+@router.get("/conversations/{conversation_id}")
+def conversation_view(conversation_id: str, request: Request, session: Session = Depends(get_session)):
+    user = page_user(request)
+    if user is None:
+        return to_login()
+    convo = _get_conversation(session, conversation_id)
+    ship = session.get(Shipment, convo.shipment_id)
+    messages = session.query(Message).filter_by(conversation_id=convo.id).order_by(Message.id).all()
+    # The whole shipment's timeline, so steps from an earlier conversation on it show too.
+    events = session.query(Event).filter_by(shipment_id=ship.id).order_by(Event.id).all()
+    cost = sum(u.cost_inr for u in session.query(LlmUsage).filter_by(conversation_id=convo.id))
+    return templates.TemplateResponse(request, "console_conversation.html", {
+        "user": user, "convo": convo, "ship": ship, "messages": messages, "events": events, "cost": cost})
+
+
+@router.post("/api/conversations/{conversation_id}/takeover")
+def take_over(conversation_id: str, user: str = Depends(desk_user), session: Session = Depends(get_session)):
+    """A person takes the chat; from now on the bot stays silent in it (ConversationBrain.handle)."""
+    convo = _get_conversation(session, conversation_id)
+    if convo.assigned_to not in ("bot", user):
+        raise HTTPException(status_code=409, detail=f"Already taken over by {convo.assigned_to}")
+    convo.assigned_to = user
+    _event(session, convo, "takeover", {"by": user})
+    session.commit()
+    return {"assigned_to": user}
+
+
+@router.post("/api/conversations/{conversation_id}/reply")
+def reply(conversation_id: str, body: Reply, user: str = Depends(desk_user), session: Session = Depends(get_session)):
+    """A message from the person who took over. Never to a customer who opted out."""
+    convo = _get_conversation(session, conversation_id)
+    text = body.text.strip()
+    if convo.assigned_to != user:
+        raise HTTPException(status_code=409, detail="Take over the conversation first")
+    if convo.status == "opted_out":
+        raise HTTPException(status_code=409, detail="The customer opted out: no more messages")
+    if not text:
+        raise HTTPException(status_code=422, detail="Empty message")
+    session.add(Message(conversation_id=convo.id, sender="agent", text=text[:2000]))
+    _event(session, convo, "agent_message", {"by": user, "length": len(text)})
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/api/conversations/{conversation_id}/release")
+def hand_back(conversation_id: str, user: str = Depends(desk_user), session: Session = Depends(get_session)):
+    """Give the chat back to the bot. A chat in the ops queue or closed after abuse is reopened (G2);
+    an opted-out chat stays silent forever."""
+    convo = _get_conversation(session, conversation_id)
+    convo.assigned_to = "bot"
+    if convo.status in ("ops_queue", "closed"):
+        convo.status, convo.ops_reason, convo.silenced = "active", None, False
+        if convo.state == "closed":
+            convo.state = "understanding"
+    _event(session, convo, "released_to_bot", {"by": user})
+    session.commit()
+    return {"assigned_to": "bot", "status": convo.status}

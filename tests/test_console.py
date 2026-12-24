@@ -127,3 +127,73 @@ def test_text_from_the_data_is_escaped(db):
     add_conversation(db, "AWB-X", brand="<script>alert(1)</script>")
     html = signed_in().get("/console").text
     assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
+
+
+# --- One conversation: view, takeover, reply, hand back -------------------------------------------
+
+def test_view_shows_details_messages_and_timeline(db):
+    convo_id = add_conversation(db, "AWB-V")
+    with db() as s:
+        from app.models import Event, Message
+        convo = s.get(Conversation, convo_id)
+        s.add(Message(conversation_id=convo_id, sender="bot", text="Hi Priya, when should we come?"))
+        s.add(Event(shipment_id=convo.shipment_id, conversation_id=convo_id, type="ndr_seen", detail={"x": 1}))
+        s.commit()
+    html = signed_in().get(f"/console/conversations/{convo_id}").text
+    assert "AWB-V" in html and "Hi Priya, when should we come?" in html and "ndr_seen" in html
+    assert f"/chat/{convo_id}" in html and "Take over" in html
+
+
+def test_takeover_silences_the_bot_and_the_person_replies(db):
+    convo_id = add_conversation(db, "AWB-T", state="understanding")
+    asha = signed_in("asha")
+    assert asha.post(f"/console/api/conversations/{convo_id}/takeover").json() == {"assigned_to": "asha"}
+
+    customer = TestClient(app)
+    assert customer.post(f"/api/chat/{convo_id}/messages", json={"text": "hello?"}).json() == {"messages": []}
+    asha.post(f"/console/api/conversations/{convo_id}/reply", json={"text": "Hi, Asha here from Dellivery."})
+    seen = customer.get(f"/api/chat/{convo_id}").json()["messages"]
+    assert seen[-1] == {"sender": "agent", "text": "Hi, Asha here from Dellivery."}
+    with db() as s:
+        from app.models import Event
+        types = [e.type for e in s.query(Event).filter_by(conversation_id=convo_id)]
+    assert "takeover" in types and "agent_message" in types
+
+
+def test_only_one_person_holds_a_conversation(db):
+    convo_id = add_conversation(db, "AWB-T")
+    signed_in("asha").post(f"/console/api/conversations/{convo_id}/takeover")
+    r = signed_in("ravi").post(f"/console/api/conversations/{convo_id}/takeover")
+    assert r.status_code == 409 and "asha" in r.json()["detail"]
+    assert signed_in("ravi").post(f"/console/api/conversations/{convo_id}/reply", json={"text": "x"}).status_code == 409
+
+
+def test_no_reply_to_an_opted_out_customer(db):
+    convo_id = add_conversation(db, "AWB-O", status="opted_out", silenced=True)
+    asha = signed_in()
+    asha.post(f"/console/api/conversations/{convo_id}/takeover")
+    r = asha.post(f"/console/api/conversations/{convo_id}/reply", json={"text": "hi"})
+    assert r.status_code == 409 and "opted out" in r.json()["detail"]
+
+
+def test_hand_back_reopens_a_desk_chat_and_the_bot_answers_again(db):
+    convo_id = add_conversation(db, "AWB-H", status="ops_queue", ops_reason="unserviceable", state="closed")
+    asha = signed_in()
+    asha.post(f"/console/api/conversations/{convo_id}/takeover")
+    assert asha.post(f"/console/api/conversations/{convo_id}/release").json() == {"assigned_to": "bot",
+                                                                                 "status": "active"}
+    reply = TestClient(app).post(f"/api/chat/{convo_id}/messages", json={"text": "who won the match?"}).json()
+    assert len(reply["messages"]) == 1  # the bot is back (the stub steers back to the delivery)
+
+
+def test_hand_back_never_reopens_an_opted_out_chat(db):
+    convo_id = add_conversation(db, "AWB-O", status="opted_out", silenced=True)
+    signed_in().post(f"/console/api/conversations/{convo_id}/release")
+    with db() as s:
+        convo = s.get(Conversation, convo_id)
+        assert convo.status == "opted_out" and convo.silenced
+
+
+def test_actions_need_a_signed_in_user(db):
+    convo_id = add_conversation(db, "AWB-T")
+    assert TestClient(app).post(f"/console/api/conversations/{convo_id}/takeover").status_code == 401

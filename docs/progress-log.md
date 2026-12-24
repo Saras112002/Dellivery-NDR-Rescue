@@ -147,3 +147,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The list refreshes itself every 15 seconds, keeping the chosen filters, so the desk sees new chats and hand-overs live.
 4. Each row links to the conversation view (next piece); text from the data is escaped, so a strange brand name can never run code in the desk's browser.
 5. 7 new tests cover the list, each filter, the menus and the escaping; 254 tests pass.
+
+**Ops console, part 3: conversation view, timeline and takeover**
+1. `/console/conversations/{id}` shows the shipment (reason, courier remark, customer name, last 4 phone digits, payment), the conversation's status, stage, outcome, language and model cost, every message, and the shipment's full timeline in Indian time.
+2. "Take over" gives the chat to the signed-in person, and the bot goes silent in it; only one person can hold a chat at a time, and the takeover is recorded with their name.
+3. The person who took over can reply from the console, and the customer sees it on the chat page as "Dellivery team"; a customer who opted out can never be messaged, even by a person.
+4. "Hand back to the bot" puts the bot in charge again and reopens a chat from the ops queue or one closed after abuse (the desk's decision, G2); an opted-out chat stays silent forever.
+5. Every takeover, desk reply and hand-back is on the timeline; 7 new tests; 261 tests pass.
