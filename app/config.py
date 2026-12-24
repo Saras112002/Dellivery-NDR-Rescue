@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Fernet key used to encrypt TMS API keys we store (see app/crypto.py).
     key_encryption_secret: SecretStr = SecretStr("")
 
+    # How customers reach a human, quoted in the close, STOP and hand-over messages.
+    ops_contact: str = "our support team on 1800-000-0000"
+
     # SQLite file locally; on Render this is set to the Neon Postgres URL.
     database_url: str = "sqlite:///./local.db"
 

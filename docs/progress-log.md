@@ -70,3 +70,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. A mistyped 5- or 7-digit pincode in an address becomes a pincode token, so we can still check it and ask again.
 4. Code puts the real values back into the model's answer afterwards; a token the model invents is left as it is, so later checks fail safely.
 5. The tests caught a real bug (numbers inside tokens were masked again) before it shipped; masking logs nothing; 92 tests pass.
+
+**Conversation brain, piece 3: fixed templates and rules in code**
+1. `app/replies.py` holds every message the bot sends (openings per failure reason, questions, read-backs, confirmations, close and hand-over) in English, Hinglish, Hindi and Tamil, with dates and slots written in each language.
+2. `app/rules.py` holds the rules as code: plain STOP phrases, abuse words (checked first), the clear-yes word list, signs of a new detail, forbidden promises, the IST date check and the pincode format.
+3. "stop wasting my time" is not treated as a STOP command; it goes to the model, which can call it abuse, while plain "STOP", "band karo" or "நிறுத்து" opt out without a model call.
+4. A test proves every template exists in all four languages with the same fields and that none promises a refund, discount or free delivery.
+5. The Hindi and Tamil wording still needs a native speaker's check (added to the board); 139 tests pass.
