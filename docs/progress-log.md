@@ -63,3 +63,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Code cleans whatever the model returns: an unknown intent becomes "steer back", bad dates or slots and unknown fields are dropped, so nonsense can never become an action.
 4. A fake model returns fixed answers for test messages and records what it was asked, so tests can prove it only ever saw masked text.
 5. The real OpenRouter model will plug in later behind the same method; 78 tests pass.
+
+**Conversation brain, piece 2: masking**
+1. Before any text reaches the language model, `app/masking.py` replaces the customer's name, phone numbers and 6-digit pincodes with tokens like `<NAME_1>`, `<PHONE_1>` and `<PIN_1>`.
+2. Other numbers (house and flat numbers) are hidden only when the message looks like an address, so "26th" and "5 baje" stay readable for dates and slots.
+3. A mistyped 5- or 7-digit pincode in an address becomes a pincode token, so we can still check it and ask again.
+4. Code puts the real values back into the model's answer afterwards; a token the model invents is left as it is, so later checks fail safely.
+5. The tests caught a real bug (numbers inside tokens were masked again) before it shipped; masking logs nothing; 92 tests pass.
