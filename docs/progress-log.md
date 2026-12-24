@@ -175,3 +175,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. It covers the Neon database (Render's own disk is wiped on deploy), a pinger every 5 minutes until 31 January, and a checklist to run after each deploy.
 4. Two fixes found while preparing: the app's own log lines were not shown at all, and a pincode could appear in the logs through the pincode-check address; both fixed, with a test.
 5. The start command was run locally and served `/health` and the console; 274 tests pass.
+
+**Discovery document, first draft**
+1. `docs/discovery.md` (about 1,000 words, two pages) is drafted from the decisions log, the courier notes, the client brief, the kick-off call and the pack's data, for Saras to review on Saturday.
+2. It covers the problem in numbers, what we learned from the people, the data and the sandbox, and the surprises (two hosts, a webhook that drops events, a shared rate limit, lost replies).
+3. Two findings come from the data itself: the failed delivery's language is missing for 613 of 2,000 and never says Hinglish, and the samples expect a read-back after the first reply.
+4. It explains the scoping (the model never decides a write, privacy first, what is built and what is left out) and the open questions.
+5. It ends with what we would measure in week 1 of a real rollout.
