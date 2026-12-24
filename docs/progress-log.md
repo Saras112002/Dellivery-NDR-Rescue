@@ -203,3 +203,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. A feature status table maps each scoring area to what is built, what was checked live on our sandbox, and the file that holds it, plus what is not built.
 4. The test logins table is ready for the desk passwords, to be filled in once they are set on the live app.
 5. The AI usage log lists, per area, what the AI wrote, what Saras checked or decided, and what Saras changed; it is marked as a draft for Saras to correct.
+
+**Walkthrough guide for Saras**
+1. `docs/walkthrough-guide.md` lists every file in reading order, each with what it does and why, ending with the scripts and the best tests to show.
+2. It gives the 10 questions a judge is most likely to ask (double bookings, the key's content, model safety, outages, privacy, STOP versus abuse, polling, the rate limit, cost, scale), each with a short answer.
+3. The wrong-reschedule role-play notes cover owning it, showing the timeline, fixing the customer first, naming the possible causes honestly, prevention and closing with a number.
+4. The scoping notes give each trade-off with what was chosen, instead of what, why, and what it costs, plus one sentence to say.
+5. The week-1 notes group the measures into reach, results, safety and value, all from tables we already keep.
