@@ -6,16 +6,36 @@ Pages redirect to the sign-in page when there is no valid session; JSON routes a
 import logging
 from pathlib import Path
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.auth import COOKIE_NAME, SESSION_SECONDS, check_password, make_session, read_session
+from app.deps import get_session
+from app.models import Conversation, Shipment
+from app.timeutils import IST
 
 log = logging.getLogger(__name__)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 router = APIRouter(prefix="/console")
+LIST_LIMIT = 200
+FILTERS = ("status", "reason", "brand", "language")
+
+
+def ist(moment: datetime | None) -> str:
+    """Show a stored (UTC) time in Indian time, e.g. "24 Dec 10:05"."""
+    if moment is None:
+        return ""
+    if moment.tzinfo is None:  # SQLite gives times back without a zone; we store UTC
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(IST).strftime("%d %b %H:%M")
+
+
+templates.env.filters["ist"] = ist
 
 
 class Login(BaseModel):
@@ -53,8 +73,28 @@ def logout(response: Response):
 
 
 @router.get("")
-def conversation_list(request: Request):
+def conversation_list(request: Request, status: str = "", reason: str = "", brand: str = "", language: str = "",
+                      session: Session = Depends(get_session)):
+    """Newest conversations first, filtered by status, failure reason, brand and language."""
     user = page_user(request)
     if user is None:
         return to_login()
-    return templates.TemplateResponse(request, "console_list.html", {"user": user})
+    query = session.query(Conversation, Shipment).join(Shipment, Conversation.shipment_id == Shipment.id)
+    if status:
+        query = query.filter(Conversation.status == status)
+    if reason:
+        query = query.filter(Shipment.reason_code == reason)
+    if brand:
+        query = query.filter(Shipment.brand == brand)
+    if language:
+        query = query.filter(Conversation.language == language)
+    rows = query.order_by(Conversation.created_at.desc()).limit(LIST_LIMIT).all()
+
+    def choices(column):
+        return sorted(v for (v,) in session.query(column).distinct() if v)
+
+    options = {"status": choices(Conversation.status), "reason": choices(Shipment.reason_code),
+               "brand": choices(Shipment.brand), "language": choices(Conversation.language)}
+    chosen = {"status": status, "reason": reason, "brand": brand, "language": language}
+    return templates.TemplateResponse(request, "console_list.html", {
+        "user": user, "rows": rows, "options": options, "chosen": chosen, "limit": LIST_LIMIT})

@@ -140,3 +140,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The cookie cannot be read by page scripts and is not sent along by other websites; console actions are JSON requests, which other sites cannot send with it.
 4. Console pages send a signed-out visitor to the sign-in page; a shared page layout gives the console its header, links and sign-out.
 5. 6 new tests cover users, wrong passwords, redirects, cookie flags, forged and expired sessions, and sign-out; 247 tests pass.
+
+**Ops console, part 2: the conversation list with filters**
+1. `/console` lists the newest 200 conversations: start time in Indian time, tracking number, brand, failure reason, language, status (with why it went to the desk), outcome and who has it.
+2. Four drop-down filters (status, reason, brand, language) offer only the values present in the data, and apply as soon as one is picked.
+3. The list refreshes itself every 15 seconds, keeping the chosen filters, so the desk sees new chats and hand-overs live.
+4. Each row links to the conversation view (next piece); text from the data is escaped, so a strange brand name can never run code in the desk's browser.
+5. 7 new tests cover the list, each filter, the menus and the escaping; 254 tests pass.
