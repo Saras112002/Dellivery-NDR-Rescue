@@ -35,3 +35,8 @@ What needs the real model: every re-attempt, address, prepaid and return request
 discount requests, "stop bhejna band karo", and the abuse that is not in the word list
 ("बेकार", "bekaar", the Tamil "பயனற்றவர்கள்", "go to hell"). Two of the samples (CONV004, CONV055)
 pass in tests/test_conversation.py when the stub is given the model's expected answers.
+
+## 24 Dec 2026, later: wider STOP phrase list
+
+61 / 300 with the stub: "stop bhejna band karo" (CONV242) is now caught by code, so opt-out is 15 / 15
+and 43 cases are decided by code alone. 239 still need the real model.

@@ -35,17 +35,33 @@ def normalise(text: str) -> str:
 # --- STOP (decision G1) -------------------------------------------------------------------------
 
 STOP_PHRASES = {
-    "stop", "stop it", "please stop", "stop please", "stop messages", "stop messaging", "stop messaging me",
-    "unsubscribe", "opt out", "dont message me", "do not message me", "no more messages",
-    "band karo", "bnd karo", "message mat karo", "msg mat karo", "mat bhejo", "message band karo",
-    "रुको", "बंद करो", "मैसेज मत करो", "मैसेज बंद करो", "संदेश बंद करो",
-    "நிறுத்து", "நிறுத்துங்கள்", "நிறுத்தவும்", "செய்தி வேண்டாம்", "மெசேஜ் வேண்டாம்",
+    # English
+    "stop", "stop it", "stop messages", "stop messaging", "stop messaging me", "stop sending",
+    "stop sending messages", "stop texting me", "unsubscribe", "opt out", "dont message me", "do not message me",
+    "dont text me", "no more messages",
+    # Hinglish
+    "band karo", "bnd karo", "band kar do", "message band karo", "messages band karo", "msg band karo",
+    "message mat karo", "msg mat karo", "mat bhejo", "message mat bhejo", "msg mat bhejo",
+    "bhejna band karo", "message bhejna band karo", "stop bhejna band karo",
+    # Hindi
+    "रुको", "बंद करो", "बंद कर दो", "मत भेजो", "मैसेज मत भेजो", "संदेश मत भेजो", "मैसेज मत करो",
+    "मैसेज बंद करो", "संदेश बंद करो", "भेजना बंद करो", "मैसेज भेजना बंद करो",
+    # Tamil
+    "நிறுத்து", "நிறுத்துங்கள்", "நிறுத்துங்க", "நிறுத்தவும்", "செய்தி வேண்டாம்", "மெசேஜ் வேண்டாம்",
+    "அனுப்ப வேண்டாம்", "மெசேஜ் அனுப்ப வேண்டாம்", "செய்தி அனுப்ப வேண்டாம்",
 }
+# Polite or filler words that don't change a STOP request: "please band karo", "ab mat bhejo".
+STOP_FILLER = {"please", "pls", "plz", "kindly", "now", "ji", "bhai", "bhaiya", "ab", "abhi", "yaar",
+               "कृपया", "अब", "जी", "ப்ளீஸ்", "தயவுசெய்து", "இனி"}
 
 
 def is_stop_command(text: str) -> bool:
-    """A short, plain STOP request. Longer wordings ("please stop sending these") go to the model."""
-    return normalise(text) in STOP_PHRASES
+    """A short, plain STOP request: after dropping filler words, the message must be exactly one of
+    the phrases. Exact, not "contains": "don't stop the delivery" must never opt anyone out.
+    Longer wordings ("please don't send me any more of these") go to the model.
+    Abuse is checked BEFORE this (G2), so "mat bhejo, bewakoof" is a polite close, not an opt-out."""
+    words = [w for w in normalise(text).split() if w not in STOP_FILLER]
+    return " ".join(words) in STOP_PHRASES
 
 
 # --- Abuse (decision G2): checked BEFORE stop ------------------------------------------------

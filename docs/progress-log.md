@@ -112,3 +112,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The replay script reads `data/sample_conversations.jsonl` by default, and still accepts another path.
 4. The README has a new "Sample data" section explaining how to set up the folder from the pack.
 5. The replay still gives 60 of 300 with the stub, as before; no code behaviour changed.
+
+**Common STOP phrasings in code**
+1. The STOP list now covers common wordings in all four languages, such as "band karo", "message mat karo", "mat bhejo", "मत भेजो", "भेजना बंद करो" and "நிறுத்து".
+2. Polite filler words ("please", "ji", "bhai", "ab", "कृपया", "தயவுசெய்து") are dropped first, so "ab mat bhejo bhai" counts as STOP.
+3. The match is still exact, never "contains": "don't stop the delivery" or "mat bhejo kal, parso bhejo" never opt anyone out.
+4. Abuse is still checked first, so "message mat karo, bewakoof" is a polite close with no write; tests cover both.
+5. The replay now passes 61 of 300 (opt-out 15 of 15) with the stub; 224 tests pass.

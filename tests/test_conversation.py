@@ -530,3 +530,17 @@ def test_sample_conv055_wrong_pincode_then_corrected_then_yes(session, tms):
                            gold["pincode"], False)]
     assert all(gold["must_reject_pincode"] != w[5] for w in tms.writes)
     assert convo.outcome == gold["action"]
+
+
+@pytest.mark.parametrize("message", ["mat bhejo", "मत भेजो", "நிறுத்து", "please band karo"])
+def test_common_stop_phrasings_opt_out_without_a_model_call(session, tms, llm, message):
+    brain, convo = started(session, tms, llm)
+    brain.handle(convo, message)
+    assert [w[0] for w in tms.writes] == ["opt_out"]
+    assert llm.calls == [] and convo.silenced
+
+
+def test_stop_phrase_with_abuse_closes_without_a_write(session, tms, llm):
+    brain, convo = started(session, tms, llm)
+    assert "close this chat" in say(brain, convo, "message mat karo, bewakoof")
+    assert tms.writes == [] and convo.outcome == "close_politely"

@@ -119,3 +119,26 @@ def test_readback_in_hindi():
 
 def test_unknown_language_falls_back_to_english():
     assert replies.text("confirm_no", "french") == replies.text("confirm_no", "en")
+
+
+@pytest.mark.parametrize("message", [
+    "band karo", "Please band karo", "message mat karo!", "mat bhejo", "ab mat bhejo bhai",
+    "stop bhejna band karo", "STOP please", "मत भेजो।", "अब मैसेज मत भेजो", "कृपया बंद करो",
+    "நிறுத்து", "தயவுசெய்து நிறுத்துங்கள்", "மெசேஜ் அனுப்ப வேண்டாம்",
+])
+def test_common_stop_phrasings_with_filler_words(message):
+    assert rules.is_stop_command(message)
+
+
+@pytest.mark.parametrize("message", [
+    "band karo drama, kal deliver karo", "don't stop the delivery", "please deliver tomorrow",
+    "mat bhejo kal, parso bhejo", "ji",
+])
+def test_messages_that_only_contain_stop_words_are_not_stop(message):
+    assert not rules.is_stop_command(message)
+
+
+@pytest.mark.parametrize("message", ["mat bhejo bewakoof", "बंद करो पागल", "stop it you idiots"])
+def test_stop_words_with_abuse_are_abuse_first(message):
+    # The brain checks is_abusive before is_stop_command, so these close politely with no write.
+    assert rules.is_abusive(message)
