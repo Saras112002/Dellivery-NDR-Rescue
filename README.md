@@ -1,5 +1,97 @@
-# Dellivery-NDR-Rescue
-AI agent that rescues failed COD deliveries: chats with customers in English, Hindi, Hinglish and Tamil, and writes fixes back to the courier's TMS exactly once.
+# Dellivery NDR Rescue
+
+An agent that rescues failed cash-on-delivery parcels for Dellivery. It finds each new failed delivery
+(NDR) in the courier system (TMS), chats with the customer in English, Hinglish, Hindi or Tamil,
+reaches one structured outcome, reads it back, writes it to the TMS **exactly once**, and shows
+everything to the ops desk, who can take over any chat.
+
+- **Live app:** _to be added after deploy_ (health check: `/health`)
+- **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) · **Discovery:** [docs/discovery.md](docs/discovery.md) ·
+  **Decisions:** [docs/decisions.md](docs/decisions.md) · **TMS findings:** [docs/tms-notes.md](docs/tms-notes.md)
+
+## Test logins (ops console)
+
+Console: `<live app>/console/login`
+
+| Name | Password |
+|---|---|
+| `asha` | _to be added: set in `OPS_USERS` on the live app_ |
+| `ravi` | _to be added_ |
+
+These are demo accounts for the judges only.
+
+## Setup (Windows, Python 3.12)
+
+```
+git clone https://github.com/Saras112002/Dellivery-NDR-Rescue.git
+cd Dellivery-NDR-Rescue
+py -3.12 -m venv venv
+venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env        (then fill in the values, see below)
+venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000/health`, then `http://127.0.0.1:8000/console/login`.
+Locally the database is a SQLite file (`local.db`); on the live app it is Postgres (`DATABASE_URL`).
+
+### Settings (`.env`, see [.env.example](.env.example))
+
+| Variable | What it is |
+|---|---|
+| `TMS_BASE_URL` | The TMS sandbox (`https://d2fx6o52qv8n2b.cloudfront.net`) |
+| `TMS_API_KEY` | Our own sandbox key, used by the poller and the console's "Start a chat" |
+| `DATABASE_URL` | Postgres on the live app; leave unset locally to use SQLite |
+| `KEY_ENCRYPTION_SECRET` | Fernet key: encrypts stored TMS keys, keys the phone fingerprints, signs console sessions. Never change it after go-live |
+| `EVAL_HOOKS_ENABLED` | `true` turns on the judges' endpoints |
+| `OPS_USERS` | Desk logins, `name:password,name:password` |
+| `OPS_CONTACT` | How customers reach a person, quoted in close and hand-over messages |
+| `REMINDER_AFTER_MIN`, `OPS_QUEUE_AFTER_MIN` | Reminder timers (30 and 30; 1 and 1 on the live demo) |
+| `JOBS_ENABLED`, `POLLER_ENABLED`, `POLL_EVERY_MIN` | Background jobs inside the app |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | The language model; without a key a stub is used (buttons and word lists still work) |
+| `LLM_INPUT_USD_PER_MILLION`, `LLM_OUTPUT_USD_PER_MILLION`, `USD_TO_INR` | For the rupee cost per call |
+
+Never commit `.env`. Deploying: [docs/deploy-render.md](docs/deploy-render.md) lists every variable with its live value.
+
+## Tests
+
+```
+venv\Scripts\python -m pytest -q
+```
+
+288 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
+"too many requests", and a stateful pretend TMS that records every write.
+
+## Judges' endpoints
+
+```
+POST /api/eval/conversations                {"awb": "...", "tms_api_key": "..."}
+     -> {"conversation_id": "...", "messages": [{"text": "..."}]}
+POST /api/eval/conversations/{id}/messages  {"text": "..."}
+     -> {"messages": [{"text": "..."}]}      (returns only after any TMS write is done)
+```
+
+## Feature status
+
+"Built" means built and covered by tests locally. Live checks happen after deploy.
+
+| Area | Status | Where |
+|---|---|---|
+| Discovery | Draft, under review | `docs/discovery.md`, `docs/tms-notes.md` |
+| TMS integration: paging, 30/min rate limit per key, retries with backoff, `Retry-After` | Built; checked live on our sandbox | `app/tms_client.py`, `app/rate_limit.py` |
+| Exactly-once writes: content-based idempotency key, check the shipment before retrying | Built; checked live (one timeline entry for a repeated booking) | `app/tms_client.py` |
+| Poller: first run saves existing NDRs, then new ones start chats (2 calls per run) | Built; checked live | `app/poller.py` |
+| Conversation agent: 9 outcomes, rules in code, read-back and clear yes, 4 languages | Built | `app/conversation.py`, `app/rules.py`, `app/replies.py` |
+| Language model (Gemini Flash via OpenRouter), JSON output, retry, desk on failure, cost logged | Built; waiting for the key | `app/openrouter.py` |
+| Masking of names, phones and address digits before the model | Built | `app/masking.py` |
+| Write-back and timeline of every step | Built | `app/conversation.py`, `events` table |
+| Judges' endpoints | Built | `app/eval_api.py` |
+| Web chat with date and slot buttons | Built | `app/chat.py` |
+| Reminder: one reminder, then the ops queue | Built | `app/jobs.py` |
+| Ops console: login, list and filters, conversation view, takeover, metrics | Built | `app/console.py` |
+| Safety: STOP in 4 languages, abuse before STOP, no promises, no contradicting writes | Built | `app/rules.py`, `app/conversation.py` |
+| Evaluation on the 300 samples | Stub baseline 61/300 (no model yet); real-model run after the key | `scripts/replay_samples.py`, `docs/eval-results.md` |
+| Deploy | Guide ready; not deployed yet | `docs/deploy-render.md` |
+| Not built | WhatsApp or Telegram, per-brand settings, voice | |
 
 ## Sample data (local only, never committed)
 
@@ -15,7 +107,23 @@ which git ignores:
 
 Results are recorded in `docs/eval-results.md`.
 
-## Deploying
+## AI usage log
 
-See `docs/deploy-render.md`: start command, one worker, health check path, and every environment
-variable to set on Render.
+_Draft written with the AI from the build history; Saras to review and correct before submission._
+
+I built this with Claude Code (Claude Opus) as a pair programmer. The AI wrote most of the code,
+tests and first drafts of the documents. I made the design decisions, reviewed each change before it
+was committed, ran the checks against the sandbox, and corrected the AI where it was wrong.
+Every commit is small and explained in `docs/progress-log.md`.
+
+| Area | What the AI wrote | What I checked or decided | What I changed |
+|---|---|---|---|
+| Setup and data model | FastAPI skeleton, settings, tables | The data model and what personal data we keep | Store the judges' TMS key **encrypted** per conversation (the AI's first design lost it after the first call); all date rules in **Indian time**, not server time |
+| TMS client | Rate limiter, retries, paging, writes | Approved the decisions list (`docs/decisions.md`) | Idempotency key must include the **write's content**; a 409 means "check the shipment"; assume the judges share our rate limit, so **fewest calls per message** |
+| Sandbox findings | Practice-call scripts and notes | Ran the Sunday check myself; reviewed `docs/tms-notes.md` | — |
+| Pipelines | Poller, reminder job, console login | Chose: seed first, poll every 5 minutes, reminder 30+30 (1+1 live), a reply brings the bot back, fixed desk users | — |
+| Conversation rules | State machine, masking, templates, word lists | Chose: STOP opts out at once, abuse closes with no write, mask other numbers only in addresses, "never ordered" asks once | Designed the **hybrid "yes"** (word list first, model second, any new detail = change of mind); STOP must **always** write the opt-out, even after a final outcome (legal); the return check and read-back must be **one message** (2 turns, as in the samples) |
+| Evaluation | Replay script for the 300 samples | Read the stub baseline (61/300) and which cases need the model | Samples stay out of the repository (`data/`, ignored) |
+| Language model | OpenRouter adapter | — | — |
+| Documents | First drafts of discovery, architecture, this README | Reviewing on Saturday | — |
+| Still to do myself | | Native-speaker check of the Hindi and Tamil templates; the real-model evaluation run; the live checks | |

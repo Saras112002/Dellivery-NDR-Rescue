@@ -196,3 +196,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The data model table describes each of the six tables and states that full phone numbers and addresses never enter our database.
 4. The trade-offs table gives each main choice, why it was made, and what it costs.
 5. The assumptions (30 seconds per request, how "no reply" is tested, Indian-time "today") are listed for the judges.
+
+**README finished (draft for review)**
+1. The README now has the live-link slot, links to the design documents, setup steps for Windows, a table of every setting, and how to run the tests.
+2. It shows the judges' two endpoints with their exact request and reply shapes.
+3. A feature status table maps each scoring area to what is built, what was checked live on our sandbox, and the file that holds it, plus what is not built.
+4. The test logins table is ready for the desk passwords, to be filled in once they are set on the live app.
+5. The AI usage log lists, per area, what the AI wrote, what Saras checked or decided, and what Saras changed; it is marked as a draft for Saras to correct.
