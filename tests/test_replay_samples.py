@@ -1,0 +1,45 @@
+"""scripts/replay_samples.py on a handful of rows copied from sample_conversations.jsonl."""
+from app.llm import StubLanguageModel
+from app.config import settings
+from scripts.replay_samples import check, replay, report
+
+SAMPLES = [
+    {"conversation_id": "CONV012", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "city": "Pune",
+     "brand": "boAt", "customer_turns": ["STOP"], "gold": {"action": "opt_out"}},
+    {"conversation_id": "CONV003", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "city": "Mumbai",
+     "brand": "Plum", "customer_turns": [], "gold": {"action": "no_reply"}},
+    {"conversation_id": "CONV009", "reason_code": "CUSTOMER_REFUSED", "language": "en", "city": "Delhi",
+     "brand": "Plum", "customer_turns": ["You people are useless idiots, stop wasting my time"],
+     "gold": {"action": "close_politely"}},
+    {"conversation_id": "CONV004", "reason_code": "CUSTOMER_REFUSED", "language": "en", "city": "Pune",
+     "brand": "boAt", "customer_turns": ["I never ordered this. Cancel it.", "Yes, correct"],
+     "gold": {"action": "rto"}},
+]
+
+
+def test_replay_separates_code_decisions_from_model_needs():
+    verdicts = {r["id"]: r["verdict"] for r in replay(SAMPLES)}
+    assert verdicts == {"CONV012": "passed_by_code", "CONV003": "passed_by_code",
+                        "CONV009": "passed_by_code", "CONV004": "needs_model"}
+    assert settings.eval_hooks_enabled is False  # settings restored afterwards
+
+
+def test_replay_passes_conv004_when_the_model_understands():
+    llm = StubLanguageModel({"I never ordered this. Cancel it.": {"intent": "rto"}})
+    result = replay([SAMPLES[3]], llm=llm)[0]
+    assert result["verdict"] == "passed_with_model"
+
+
+def test_check_catches_a_written_wrong_pincode():
+    sample = {"conversation_id": "C1", "gold": {"action": "address_update", "line1": "Flat 1", "landmark": "ATM",
+                                                "pincode": "411021", "must_reject_pincode": "41102"}}
+    assert "wrong pincode" in check(sample, "address_update",
+                                    [("address", "C1", "Flat 1", "ATM", "Pune", "41102", False)])
+    assert check(sample, "address_update", [("address", "C1", "Flat 1", "ATM", "Pune", "411021", False)]) is None
+
+
+def test_report_prints_totals():
+    lines = []
+    report(replay(SAMPLES), "stub", show=3, out=lines.append)
+    assert "Passed: 3/4" in lines
+    assert any("need the real model" in line and line.endswith("1") for line in lines)

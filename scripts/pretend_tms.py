@@ -60,11 +60,11 @@ class PretendTms:
 
 
 def make_ndr(awb: str, reason_code: str, brand: str = "BrandX", city: str = "Pune",
-             name: str = "Priya Sharma", language: str | None = None) -> dict:
+             name: str = "Priya Sharma", language: str | None = None, phone: str = "9000012345") -> dict:
     """An NDR record shaped like the TMS's (docs/tms-notes.md), with made-up customer details."""
     return {"ndr_id": f"NDR-{awb}", "awb": awb, "brand": brand, "reason_code": reason_code,
             "courier_remark": "test", "attempt_no": 1, "attempted_at": "2026-12-23T10:00:00.000Z",
             "payment_mode": "COD", "cod_amount": 499,
-            "customer": {"name": name, "phone": "9000012345", "preferred_language": language},
+            "customer": {"name": name, "phone": phone, "preferred_language": language},
             "address": {"line1": "108, Civil Lines", "city": city, "pincode": "400013"},
             "items": [{"sku": "SKU1", "name": "Kurta", "qty": 1}], "status": "open"}

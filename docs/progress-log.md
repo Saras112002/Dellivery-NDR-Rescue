@@ -98,3 +98,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. We keep only the last 4 digits of the phone plus a keyed fingerprint for opt-outs, so the full number never enters our database; the endpoints answer 404 unless `EVAL_HOOKS_ENABLED=true`.
 4. The timeline now records every step in order: delivery seen, conversation started, each message in and out, model call, read-back confirmed, write attempt and write result, with no key, phone or address in it.
 5. A shared pretend courier system (`scripts/pretend_tms.py`) records which key made each write; tests prove the write used the judges' key; 194 tests pass.
+
+**Replay of the 300 sample conversations**
+1. `scripts/replay_samples.py` sends every sample through the real judges' endpoints in one process, with a temporary database, the pretend courier system and the stub model, and checks what was written against the gold outcome.
+2. With the stub, 60 of 300 pass: 42 decided by code alone (no reply, "STOP", abuse words) and 18 off-topic cases that pass only because the stub's default answer is "steer back".
+3. The other 240 all need the real model to read free text (dates, addresses, payment, returns, discount requests, abuse not in the word list); none failed without a model call, so no code problems were found.
+4. The first run found a bug in the test data, not the app: every pretend customer shared one phone, so the first STOP silenced everyone after it; each sample now has its own phone.
+5. Baseline numbers are saved in `docs/eval-results.md` for comparison once the real model is in; 198 tests pass.
