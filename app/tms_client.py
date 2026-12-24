@@ -9,12 +9,21 @@ Retries (decisions B10 and C3 in docs/decisions.md):
 - at most 3 tries, 8 seconds per try, and a 25-second budget for the whole call, so a judge's
   request (30 seconds) still has time for our own work
 
-Not here yet (next task): the write methods.
+Writes (decisions C4, C5, C11):
+- every write carries an Idempotency-Key built from awb + action + conversation + content
+- one write per call; the shipment is read only when the write's answer is unclear
+  (timeout, server error, 409), and if the change is already there we do not send again
+- definite refusals (422 SUNDAY, NOT_SERVICEABLE, ...) are never retried
+- still unclear after 3 tries or 25 seconds: WriteUnconfirmed (the caller hands to ops)
+The client does not decide WHETHER to write; the conversation rules do (C12).
 """
+import hashlib
+import json
 import logging
 import random
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 
 import httpx
 
@@ -64,6 +73,68 @@ class TmsUnavailable(Exception):
         self.tries = tries
 
 
+class WriteUnconfirmed(Exception):
+    """A write got no clear answer, and reading the shipment did not show it either.
+    It may or may not have applied. Retry later with the SAME idempotency key (decision B4)."""
+
+    def __init__(self, action: str, awb: str, idempotency_key: str, last_problem: str):
+        super().__init__(f"{action} on {awb} unconfirmed: {last_problem}")
+        self.action = action
+        self.awb = awb
+        self.idempotency_key = idempotency_key
+        self.last_problem = last_problem
+
+
+class PincodeRejected(Exception):
+    """The pincode cannot be used. reason is "invalid" (not 6 digits) or "not_serviceable"
+    (a real pincode we don't deliver to), so the bot can reply differently to each."""
+
+    def __init__(self, pincode: str, reason: str):
+        super().__init__(f"pincode {pincode} rejected: {reason}")
+        self.pincode = pincode
+        self.reason = reason
+
+
+@dataclass
+class WriteResult:
+    shipment: dict  # the shipment summary after the write
+    confirmed_by: str  # "reply" (the write answered OK) or "shipment_check" (we read it back)
+    tries: int
+    idempotency_key: str
+
+
+def idempotency_key(awb: str, action: str, conversation_id: str, content: dict) -> str:
+    """Same awb + action + conversation + content always gives the same key, even after a restart,
+    so a retry is recognised as a repeat. Different content (a changed date or address) gives a
+    new key: the TMS silently ignores a reused key with new content (docs/tms-notes.md, C5)."""
+    canonical = json.dumps(content, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(f"{awb}:{action}:{conversation_id}:{canonical}".encode()).hexdigest()
+
+
+# How to tell from a shipment record that each write has applied (docs/tms-notes.md).
+def _reattempt_applied(date: str, slot: str) -> Callable[[dict], bool]:
+    return lambda s: s.get("next_attempt") == {"date": date, "slot": slot}
+
+
+def _address_applied(line1: str, landmark: str, pincode: str) -> Callable[[dict], bool]:
+    def check(s: dict) -> bool:
+        a = s.get("address") or {}
+        return a.get("line1") == line1 and a.get("landmark") == landmark and a.get("pincode") == pincode
+    return check
+
+
+def _prepaid_applied(s: dict) -> bool:
+    return s.get("payment_mode") in ("PREPAID_PENDING", "PREPAID")
+
+
+def _rto_applied(s: dict) -> bool:
+    return s.get("status") == "RTO_CONFIRMED"
+
+
+def _opt_out_applied(s: dict) -> bool:
+    return s.get("opted_out") is True
+
+
 def _parse_retry_after(value: str | None) -> float | None:
     try:
         return float(value) if value else None
@@ -96,55 +167,169 @@ class TmsClient:
         many callers don't all retry at the same moment."""
         return 2 ** (try_number - 1) + self._jitter(0, 0.5)
 
-    def _request(self, api_key: str, method: str, path: str, params: dict | None = None) -> dict:
-        """Send one request with retries. Returns the JSON body, or raises TmsError (a definite
-        answer, never retried) or TmsUnavailable (no answer within the tries or the budget)."""
+    def _send_once(self, api_key: str, method: str, path: str, deadline: float, try_number: int,
+                   params: dict | None = None, body: dict | None = None,
+                   idempotency_key: str | None = None) -> httpx.Response | str:
+        """One try: wait for a rate-limit slot, send, and return the response, or a short text
+        describing a network problem ("timeout", "connection problem"). Raises
+        RateLimitWaitTooLong if a free slot would come after the deadline."""
         key_ref = fingerprint(api_key)
-        deadline = self._clock() + self._budget_seconds
+        # Waits for a free slot, including any "429" pause, but never past the deadline.
+        self._limiter.acquire(key_ref, max_wait=deadline - self._clock())
+
+        headers = {"Authorization": f"Bearer {api_key}"}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
+        timeout = max(0.1, min(PER_TRY_TIMEOUT_SECONDS, deadline - self._clock()))
+        try:
+            response = self._http.request(method, path, params=params, json=body, timeout=timeout,
+                                          headers=headers)
+        except httpx.TimeoutException:
+            outcome = "timeout"
+        except httpx.TransportError as e:
+            outcome = f"connection problem ({type(e).__name__})"
+        else:
+            outcome = response
+        # Log the key's short fingerprint only: never the key, the headers or the body
+        # (an address body holds personal details).
+        status = outcome.status_code if isinstance(outcome, httpx.Response) else outcome
+        log.info("TMS %s %s -> %s (try %d, key %s)", method, path, status, try_number, key_ref[:8])
+        if isinstance(outcome, httpx.Response) and outcome.status_code == 429:
+            # Pause the key for everyone; the next acquire() waits it out.
+            self._limiter.pause(key_ref, TmsError.from_response(outcome).retry_after or 60)
+        return outcome
+
+    def _request(self, api_key: str, method: str, path: str, params: dict | None = None,
+                 deadline: float | None = None) -> dict:
+        """Send a read with retries. Returns the JSON body, or raises TmsError (a definite
+        answer, never retried) or TmsUnavailable (no answer within the tries or the budget)."""
+        if deadline is None:
+            deadline = self._clock() + self._budget_seconds
         last_problem = "no try made"
 
         for try_number in range(1, self._max_tries + 1):
-            remaining = deadline - self._clock()
             try:
-                # Waits for a free slot, including any "429" pause, but never past the budget.
-                self._limiter.acquire(key_ref, max_wait=remaining)
+                outcome = self._send_once(api_key, method, path, deadline, try_number, params=params)
             except RateLimitWaitTooLong as wait:
                 raise TmsUnavailable(f"rate limit wait of {wait.wait_seconds:.0f} s exceeds the budget",
                                      try_number - 1) from None
 
-            timeout = max(0.1, min(PER_TRY_TIMEOUT_SECONDS, deadline - self._clock()))
-            try:
-                response = self._http.request(method, path, params=params, timeout=timeout,
-                                              headers={"Authorization": f"Bearer {api_key}"})
-            except httpx.TimeoutException:
-                last_problem = "timeout"
-                log.info("TMS %s %s -> timeout (try %d, key %s)", method, path, try_number, key_ref[:8])
-            except httpx.TransportError as e:
-                last_problem = f"connection problem ({type(e).__name__})"
-                log.info("TMS %s %s -> %s (try %d, key %s)", method, path, last_problem, try_number, key_ref[:8])
+            if isinstance(outcome, str):
+                last_problem = outcome
             else:
-                # Log the key's short fingerprint only, never the key or the headers.
-                log.info("TMS %s %s -> %s (try %d, key %s)", method, path, response.status_code,
-                         try_number, key_ref[:8])
-                if response.status_code < 400:
-                    return response.json()
-                error = TmsError.from_response(response)
-                if not _is_retryable(response.status_code):
+                if outcome.status_code < 400:
+                    return outcome.json()
+                error = TmsError.from_response(outcome)
+                if not _is_retryable(outcome.status_code):
                     raise error
                 last_problem = str(error)
-                if response.status_code == 429:
-                    # Pause the key for everyone; the next acquire() waits it out.
-                    self._limiter.pause(key_ref, error.retry_after or 60)
-                    continue
+                if outcome.status_code == 429:
+                    continue  # the next try's acquire() waits out the server's pause
 
-            if try_number == self._max_tries:
+            if not self._wait_before_retry(try_number, deadline):
                 break
-            wait = self._backoff(try_number)
-            if self._clock() + wait >= deadline:
-                break
-            self._sleep(wait)
 
         raise TmsUnavailable(last_problem, try_number)
+
+    def _wait_before_retry(self, try_number: int, deadline: float) -> bool:
+        """Sleep before the next try. Returns False if there is no next try: the tries are used
+        up, or the wait would run past the deadline."""
+        if try_number >= self._max_tries:
+            return False
+        wait = self._backoff(try_number)
+        if self._clock() + wait >= deadline:
+            return False
+        self._sleep(wait)
+        return True
+
+    def _write(self, api_key: str, awb: str, action: str, path: str, body: dict, idem_key: str,
+               applied: Callable[[dict], bool]) -> WriteResult:
+        deadline = self._clock() + self._budget_seconds
+        last_problem = "no try made"
+
+        for try_number in range(1, self._max_tries + 1):
+            try:
+                outcome = self._send_once(api_key, "POST", path, deadline, try_number,
+                                          body=body, idempotency_key=idem_key)
+            except RateLimitWaitTooLong:
+                last_problem = f"{last_problem}; then no rate-limit slot within the budget"
+                break
+
+            if isinstance(outcome, httpx.Response):
+                if outcome.status_code < 400:
+                    return WriteResult(outcome.json(), "reply", try_number, idem_key)
+                error = TmsError.from_response(outcome)
+                if outcome.status_code == 429:
+                    last_problem = str(error)
+                    continue  # refused before processing; the next acquire() waits out the pause
+                if outcome.status_code != 409 and outcome.status_code < 500:
+                    raise error  # a definite refusal, such as 422 SUNDAY: never retried
+                last_problem = str(error)  # 409 or server error: unclear
+            else:
+                last_problem = outcome  # timeout or connection problem: unclear
+
+            # Unclear: the write may have applied with its reply lost. Look before retrying.
+            try:
+                shipment = self._request(api_key, "GET", f"/v1/shipments/{awb}", deadline=deadline)
+            except (TmsError, TmsUnavailable) as e:
+                last_problem = f"{last_problem}; shipment check failed ({e})"
+            else:
+                if applied(shipment):
+                    log.info("TMS %s on %s confirmed by reading the shipment (try %d)", action, awb, try_number)
+                    return WriteResult(shipment, "shipment_check", try_number, idem_key)
+
+            if not self._wait_before_retry(try_number, deadline):
+                break
+
+        raise WriteUnconfirmed(action, awb, idem_key, last_problem)
+
+    def reattempt(self, api_key: str, awb: str, conversation_id: str, date: str, slot: str,
+                  note: str = "") -> WriteResult:
+        """Book a re-delivery. date is "YYYY-MM-DD"; slot is morning, afternoon or evening.
+        The conversation rules check the date first (Indian time, never Sunday)."""
+        key = idempotency_key(awb, "reattempt", conversation_id, {"date": date, "slot": slot})
+        return self._write(api_key, awb, "reattempt", f"/v1/shipments/{awb}/reattempt",
+                           {"date": date, "slot": slot, "note": note}, key, _reattempt_applied(date, slot))
+
+    def update_address(self, api_key: str, awb: str, conversation_id: str, line1: str, landmark: str,
+                       city: str, pincode: str, check_pincode_first: bool = True) -> WriteResult:
+        """Change the delivery address. Checks the pincode first (decision C6) unless the caller
+        already checked it when the customer gave it (decision C11: fewest calls per message).
+        The TMS also refuses bad pincodes itself; both cases raise PincodeRejected."""
+        if check_pincode_first:
+            result = self.check_pincode(api_key, pincode)
+            if not result.get("valid"):
+                raise PincodeRejected(pincode, "invalid")
+            if not result.get("serviceable"):
+                raise PincodeRejected(pincode, "not_serviceable")
+        content = {"line1": line1, "landmark": landmark, "city": city, "pincode": pincode}
+        key = idempotency_key(awb, "address", conversation_id, content)
+        try:
+            return self._write(api_key, awb, "address", f"/v1/shipments/{awb}/address", content, key,
+                               _address_applied(line1, landmark, pincode))
+        except TmsError as e:
+            if e.code == "BAD_PINCODE":
+                raise PincodeRejected(pincode, "invalid") from e
+            if e.code == "NOT_SERVICEABLE":
+                raise PincodeRejected(pincode, "not_serviceable") from e
+            raise
+
+    def switch_to_prepaid(self, api_key: str, awb: str, conversation_id: str) -> WriteResult:
+        """Switch from cash to prepaid; the TMS sends the payment link itself."""
+        key = idempotency_key(awb, "prepaid", conversation_id, {"mode": "prepaid"})
+        return self._write(api_key, awb, "prepaid", f"/v1/shipments/{awb}/payment-mode",
+                           {"mode": "prepaid"}, key, _prepaid_applied)
+
+    def return_to_brand(self, api_key: str, awb: str, conversation_id: str, reason: str) -> WriteResult:
+        """Send the parcel back to the brand (RTO). The reason is not part of the key: one
+        conversation can only return a parcel once, whatever words were used."""
+        key = idempotency_key(awb, "rto", conversation_id, {})
+        return self._write(api_key, awb, "rto", f"/v1/shipments/{awb}/rto", {"reason": reason}, key, _rto_applied)
+
+    def opt_out(self, api_key: str, awb: str, conversation_id: str) -> WriteResult:
+        """The customer said STOP: never message them again."""
+        key = idempotency_key(awb, "opt_out", conversation_id, {})
+        return self._write(api_key, awb, "opt_out", f"/v1/shipments/{awb}/opt-out", {}, key, _opt_out_applied)
 
     def get_ndr_page(self, api_key: str, page: int = 1, status: str = "open", per_page: int = 50) -> dict:
         """One page of the NDR list: {"data": [...], "page", "per_page", "total", "next_page"}.

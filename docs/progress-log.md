@@ -42,3 +42,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. A "too many requests" reply waits exactly as long as the server says, unless that would break the 25-second budget, in which case we give up straight away.
 4. Each try gives up after 8 seconds, and the last try only gets the time left, so a judge's request always ends within 25 seconds of TMS time.
 5. Checked live: a full read of all 41 pages met 5 random server errors and recovered from every one on the second try (2,004 records, no duplicates); 42 tests pass.
+
+**Task 2: the five write methods**
+1. The client can now book a re-attempt, change the address, switch to prepaid, return to the brand and opt the customer out.
+2. Every write carries a duplicate-protection key made from the parcel, the action, the conversation and the content, so a repeat is never applied twice but a changed choice is.
+3. If a write's reply is unclear (timeout, server error, 409), we read the shipment once; if the change is there we stop, otherwise we resend with the same key, at most 3 times within 25 seconds.
+4. Definite refusals (Sunday, bad date, bad pincode) are never retried, and a bad pincode is caught before the write is even sent.
+5. Checked live on three new test parcels: all five writes worked, a repeated booking left one timeline entry, and Sunday was refused; 69 tests pass, including the lost-reply trap.
