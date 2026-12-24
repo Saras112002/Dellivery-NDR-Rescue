@@ -31,3 +31,14 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 - Client retries and the 25-second budget; the five write methods with idempotency and check-before-retry.
 - Practice call: does the TMS reject a Sunday inside the 3-day window?
 - Poller, masking of personal details, language-model call, conversation rules.
+
+## Thursday 24 December 2026
+
+**Sunday check (D10).** The TMS itself refuses a Sunday inside the window (422 `SUNDAY`); we still check Sundays ourselves before the read-back.
+
+**Task 1: retries and the 25-second budget**
+1. Every TMS call now retries temporary problems (server errors, "too many requests", timeouts, dropped connections) up to 3 tries, waiting about 1 then 2 seconds.
+2. Definite answers (400, 401, 404, 409, 422) are never retried; they come back as a clear `TmsError`.
+3. A "too many requests" reply waits exactly as long as the server says, unless that would break the 25-second budget, in which case we give up straight away.
+4. Each try gives up after 8 seconds, and the last try only gets the time left, so a judge's request always ends within 25 seconds of TMS time.
+5. Checked live: a full read of all 41 pages met 5 random server errors and recovered from every one on the second try (2,004 records, no duplicates); 42 tests pass.

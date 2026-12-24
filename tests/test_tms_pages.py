@@ -2,7 +2,6 @@
 import httpx
 import pytest
 
-from app.crypto import fingerprint
 from app.rate_limit import SlidingWindowLimiter
 from app.tms_client import TmsClient, TmsError
 
@@ -23,9 +22,12 @@ def pretend_tms(total_records, per_page, requests_seen):
 
 
 def make_client(handler, clock, max_requests=30):
+    # Page reading is the poller's job and nobody waits on it, so it gets a long time budget
+    # (the 25-second budget is for judges' requests; see tests/test_tms_retries.py).
     limiter = SlidingWindowLimiter(max_requests=max_requests, window_seconds=60,
                                    clock=clock.time, sleep=clock.sleep)
-    return TmsClient(base_url="https://tms.test", limiter=limiter, transport=httpx.MockTransport(handler))
+    return TmsClient(base_url="https://tms.test", limiter=limiter, transport=httpx.MockTransport(handler),
+                     budget_seconds=600, clock=clock.time, sleep=clock.sleep, jitter=lambda a, b: 0)
 
 
 def test_reads_every_page_until_next_page_is_null(clock):
@@ -84,16 +86,3 @@ def test_error_reply_becomes_a_clear_error(clock):
     assert caught.value.code == "UNAUTHORIZED"
     assert KEY not in str(caught.value)  # the key never appears in the error
 
-
-def test_too_many_requests_pauses_the_key(clock):
-    def busy(request):
-        return httpx.Response(429, headers={"Retry-After": "7"},
-                              json={"error": {"code": "RATE_LIMITED", "message": "slow down"}})
-
-    limiter = SlidingWindowLimiter(clock=clock.time, sleep=clock.sleep)
-    client = TmsClient(base_url="https://tms.test", limiter=limiter, transport=httpx.MockTransport(busy))
-    with pytest.raises(TmsError) as caught:
-        client.get_ndr_page(KEY)
-    assert caught.value.retry_after == 7
-    # The next request with this key waits out the pause.
-    assert limiter.acquire(fingerprint(KEY)) == 7
