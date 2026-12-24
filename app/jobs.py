@@ -19,17 +19,11 @@ from app.config import settings
 from app.conversation import ConversationBrain
 from app.db import SessionLocal
 from app.models import Conversation, Message
+from app.timeutils import as_utc
 
 log = logging.getLogger(__name__)
 
 REMINDER_CHECK_SECONDS = 15
-
-
-def _utc(moment: datetime | None) -> datetime | None:
-    """SQLite gives times back without a time zone; every time we store is UTC."""
-    if moment is not None and moment.tzinfo is None:
-        return moment.replace(tzinfo=timezone.utc)
-    return moment
 
 
 def run_reminders(session: Session, now: datetime) -> int:
@@ -45,9 +39,9 @@ def run_reminders(session: Session, now: datetime) -> int:
                .all())
     acted = 0
     for convo in waiting:
-        last_bot = _utc(session.query(func.max(Message.created_at))
+        last_bot = as_utc(session.query(func.max(Message.created_at))
                         .filter_by(conversation_id=convo.id, sender="bot").scalar())
-        last_customer = _utc(convo.last_customer_message_at)
+        last_customer = as_utc(convo.last_customer_message_at)
         if last_bot is None or (last_customer and last_customer >= last_bot):
             continue  # nothing sent yet, or the customer spoke last: we are not waiting on them
         wait = reminder_after if convo.reminder_sent_at is None else ops_after

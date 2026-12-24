@@ -32,3 +32,10 @@ def allowed_reattempt_dates(now: datetime | None = None) -> list[date]:
 
 def is_allowed_reattempt_date(day: date, now: datetime | None = None) -> bool:
     return day in allowed_reattempt_dates(now)
+
+
+def as_utc(moment: datetime | None) -> datetime | None:
+    """SQLite gives stored times back without a time zone; every time we store is UTC."""
+    if moment is not None and moment.tzinfo is None:
+        return moment.replace(tzinfo=timezone.utc)
+    return moment

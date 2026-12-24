@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Metrics{% endblock %}
+{% block content %}
+<h2>Metrics</h2>
+{% macro show(value, unit="") %}{% if value is none %}—{% else %}{{ value }}{{ unit }}{% endif %}{% endmacro %}
+<table>
+  <tr><th>Measure</th><th>Now</th><th>Client target</th><th>How it is counted</th></tr>
+  <tr><td>Contacted</td><td>{{ m.contacted }} of {{ m.conversations }}</td><td></td><td class="muted">our opening message went out</td></tr>
+  <tr><td>Replied</td><td>{{ m.replied }} ({{ show(m.reply_pct, "%") }})</td><td>desk today reaches about 35%</td><td class="muted">the customer answered at least once</td></tr>
+  <tr><td>Resolved</td><td>{{ m.resolved }}</td><td></td><td class="muted">a write to the courier's system was confirmed</td></tr>
+  <tr><td>Rescued</td><td>{{ m.rescued }} ({{ show(m.rescued_pct, "%") }} of contacted)</td><td>return rate from 31% to under 24%</td><td class="muted">re-attempt, address change or prepaid: the parcel still goes ahead</td></tr>
+  <tr><td>Returned to brand</td><td>{{ m.returned }}</td><td></td><td class="muted">confirmed return</td></tr>
+  <tr><td>Opted out</td><td>{{ m.opted_out }}</td><td></td><td class="muted">said STOP</td></tr>
+  <tr><td>In the ops queue</td><td>{{ m.in_ops_queue }}</td><td></td><td class="muted">waiting for a person</td></tr>
+  <tr><td>Median time to resolve</td><td>{{ show(m.median_resolve_min, " min") }}</td><td>under 2 hours</td><td class="muted">conversation start to confirmed write</td></tr>
+  <tr><td>Median time to first contact</td><td>{{ show(m.median_first_contact_min, " min") }}</td><td>under 30 minutes</td><td class="muted">failed delivery first seen to our opening message</td></tr>
+  <tr><td>Rupees per rescue</td><td>{{ show(m.cost_per_rescue_inr) }} (total Rs {{ m.llm_cost_inr }})</td><td>under Rs 10</td><td class="muted">language-model cost divided by rescued</td></tr>
+</table>
+{% endblock %}

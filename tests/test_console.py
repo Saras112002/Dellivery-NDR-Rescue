@@ -197,3 +197,9 @@ def test_hand_back_never_reopens_an_opted_out_chat(db):
 def test_actions_need_a_signed_in_user(db):
     convo_id = add_conversation(db, "AWB-T")
     assert TestClient(app).post(f"/console/api/conversations/{convo_id}/takeover").status_code == 401
+
+
+def test_metrics_page_shows_targets(db):
+    add_conversation(db, "AWB-M")
+    html = signed_in().get("/console/metrics").text
+    assert "Median time to resolve" in html and "under 2 hours" in html and "under Rs 10" in html

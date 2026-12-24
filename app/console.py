@@ -6,7 +6,7 @@ Pages redirect to the sign-in page when there is no valid session; JSON routes a
 import logging
 from pathlib import Path
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -16,8 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.auth import COOKIE_NAME, SESSION_SECONDS, check_password, desk_user, make_session, read_session
 from app.deps import get_session
+from app.metrics import compute_metrics
 from app.models import Conversation, Event, LlmUsage, Message, Shipment
-from app.timeutils import IST
+from app.timeutils import IST, as_utc
 
 log = logging.getLogger(__name__)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -30,9 +31,7 @@ def ist(moment: datetime | None) -> str:
     """Show a stored (UTC) time in Indian time, e.g. "24 Dec 10:05"."""
     if moment is None:
         return ""
-    if moment.tzinfo is None:  # SQLite gives times back without a zone; we store UTC
-        moment = moment.replace(tzinfo=timezone.utc)
-    return moment.astimezone(IST).strftime("%d %b %H:%M")
+    return as_utc(moment).astimezone(IST).strftime("%d %b %H:%M")
 
 
 templates.env.filters["ist"] = ist
@@ -174,3 +173,11 @@ def hand_back(conversation_id: str, user: str = Depends(desk_user), session: Ses
     _event(session, convo, "released_to_bot", {"by": user})
     session.commit()
     return {"assigned_to": "bot", "status": convo.status}
+
+
+@router.get("/metrics")
+def metrics_page(request: Request, session: Session = Depends(get_session)):
+    user = page_user(request)
+    if user is None:
+        return to_login()
+    return templates.TemplateResponse(request, "console_metrics.html", {"user": user, "m": compute_metrics(session)})

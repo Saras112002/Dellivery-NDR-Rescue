@@ -154,3 +154,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The person who took over can reply from the console, and the customer sees it on the chat page as "Dellivery team"; a customer who opted out can never be messaged, even by a person.
 4. "Hand back to the bot" puts the bot in charge again and reopens a chat from the ops queue or one closed after abuse (the desk's decision, G2); an opted-out chat stays silent forever.
 5. Every takeover, desk reply and hand-back is on the timeline; 7 new tests; 261 tests pass.
+
+**Ops console, part 4: metrics**
+1. `/console/metrics` shows contacted, replied, resolved, rescued (re-attempt, address change or prepaid), returned, opted out and waiting in the ops queue.
+2. Rescued % is rescued divided by contacted; median time to resolve runs from conversation start to the confirmed write; median time to first contact runs from first seeing the failed delivery to our opening message.
+3. Rupees per rescue is the total language-model cost divided by rescued; each number sits next to the client's target (under 2 hours, under 30 minutes, under Rs 10) and a one-line definition.
+4. `app/metrics.py` computes everything in one function, so it is tested on its own with a hand-made set of conversations; one shared helper now handles SQLite's times without a zone.
+5. 3 new tests; 264 tests pass.
