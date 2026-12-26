@@ -17,7 +17,7 @@ from app.crypto import decrypt_key, fingerprint
 from app.db import Base, make_engine
 from app.llm import StubLanguageModel
 from app.main import app
-from app.models import Conversation, Event, Shipment
+from app.models import Conversation, Event, Message, Shipment
 from scripts.pretend_tms import PretendTms, make_ndr
 
 JUDGE_KEY = "tms_judge_key_abc"
@@ -146,3 +146,25 @@ def test_bad_key_is_401_and_never_echoed(setup):
     r = start(client, key="tms_bad_key")
     assert r.status_code == 401
     assert "tms_bad_key" not in r.text
+
+
+def test_empty_message_is_refused_and_never_reaches_the_brain(setup):
+    # Release check 18, found live: an empty message made the model invent "tomorrow morning".
+    client, tms, Session = setup
+    convo_id = start(client).json()["conversation_id"]
+    for blank in ("", "   ", "\n"):
+        r = send(client, convo_id, blank)
+        assert r.status_code == 422 and r.json()["detail"] == "Empty message"
+    with Session() as s:
+        assert s.query(Message).filter_by(conversation_id=convo_id, sender="customer").count() == 0
+        assert s.get(Conversation, convo_id).pending is None
+    assert tms.writes == []
+
+
+def test_very_long_message_is_cut_to_1000_characters(setup):
+    client, _, Session = setup
+    convo_id = start(client).json()["conversation_id"]
+    assert send(client, convo_id, "please deliver my parcel. " * 800).status_code == 200
+    with Session() as s:
+        stored = s.query(Message).filter_by(conversation_id=convo_id, sender="customer").one()
+        assert len(stored.text) == 1000

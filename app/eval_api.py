@@ -77,4 +77,9 @@ def send_message(conversation_id: str, body: MessageRequest, brain: Conversation
     convo = brain.db.get(Conversation, conversation_id)
     if convo is None:
         raise HTTPException(status_code=404, detail="Unknown conversation")
-    return {"messages": _texts(brain.handle(convo, body.text))}
+    # The same guard as the chat page (app/chat.py). Release check 18 found that an empty message
+    # reached the model, which "read" the opening's first options and invented "tomorrow morning".
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Empty message")
+    return {"messages": _texts(brain.handle(convo, text[:1000]))}
