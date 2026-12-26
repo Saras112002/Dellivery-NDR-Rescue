@@ -15,8 +15,8 @@ Console: https://dellivery-ndr-rescue-eqx0.onrender.com/console/login
 
 | Name | Password |
 |---|---|
-| `asha` | `PASSWORD_HERE` |
-| `ravi` | `PASSWORD_HERE` |
+| `asha` | `Devpass123!` |
+| `ravi` | `Devpass456!` |
 
 These are demo accounts for the judges only.
 
