@@ -70,6 +70,7 @@ Last updated: 24 December 2026.
 | G8 | **The model's draft reply** is used only for free conversation (steering an off-topic message back) and only after a code filter removes any refund, discount or free-delivery promise. Every rule-driven message (opening, questions, read-back, confirmations) comes from fixed templates. | What the customer is told about their delivery is always exact. |
 | G9 | **The conversation's state is stored in the database** (`state`, the pending choice, whether the return check was asked, the final outcome, why it went to ops), so a restart loses nothing. | The judges' messages may arrive across a restart. |
 | G10 | **B9 (a reply brings the bot back from the ops queue)** applies only when the reason was no reply, or the language model failed (`model_unavailable`, added 24 Dec: the stage and pending choice are kept, so the next message simply tries again). Chats sent to ops for an unserviceable pincode, an unconfirmed write or a blocked second write stay with the desk. | Those need a human; the bot must not undo the hand-over. |
+| G11 | **"Stop messaging me, but I want the parcel on Monday" is a re-attempt, not an opt-out** (decided 27 Dec). The customer still wants the delivery; the bot books it with the usual read-back and yes. A plain STOP is still an opt-out (G1). | Found 26 Dec in the messy-message test; opting out would lose a parcel the customer wants. |
 
 ## D. Unknown (still to find out)
 
