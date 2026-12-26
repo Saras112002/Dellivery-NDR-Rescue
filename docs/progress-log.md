@@ -231,3 +231,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. P0 open for Saras: the sandbox gives every test parcel the same phone, so one STOP silences every later test conversation on that key.
 4. P0 open for Saras: decision G7 sends an unserviceable pincode to the desk, but CLAUDE.md says ask again.
 5. The README now has the live link and the desk login names; the passwords are left for Saras.
+
+**Tamil yes words and today's slot hours (27 Dec)**
+1. "sari", "seri", "aama" and "aamaa" (Tamil typed in English letters) now count as a plain yes, as exact short matches only; "sari but tuesday" still goes to the model.
+2. Today's slots close once they start: morning at 9:00, afternoon at 13:00, evening at 17:00 India time (assumed, decision D12); only open slots are offered, in the question and on the chat buttons.
+3. If the customer picks a slot that has started, the bot says so and offers the open slots or another day; after 17:00 it says today's slots are over.
+4. The same check runs again at the write, so a slot that starts between the read-back and the yes is never booked.
+5. The README has a new "Known limitations" section: the burst behaviour (left as it is, by decision) and the assumed slot hours.

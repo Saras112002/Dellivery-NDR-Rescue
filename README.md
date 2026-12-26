@@ -89,9 +89,20 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
 | Reminder: one reminder, then the ops queue | Built | `app/jobs.py` |
 | Ops console: login, list and filters, conversation view, takeover, metrics | Built | `app/console.py` |
 | Safety: STOP in 4 languages, abuse before STOP, no promises, no contradicting writes | Built | `app/rules.py`, `app/conversation.py` |
-| Evaluation on the 300 samples | Stub baseline 61/300 (no model yet); real-model run after the key | `scripts/replay_samples.py`, `docs/eval-results.md` |
-| Deploy | Guide ready; not deployed yet | `docs/deploy-render.md` |
+| Evaluation on the 300 samples | 300/300 with Gemini 3.1 Flash Lite (stub baseline 61/300) | `scripts/replay_samples.py`, `docs/eval-results.md` |
+| Deploy | Live on Render with Neon Postgres; release check Part 1 run on the live link | `docs/deploy-render.md`, `docs/release-check.md` |
 | Not built | WhatsApp or Telegram, per-brand settings, voice | |
+
+## Known limitations
+
+- **A burst of courier calls can send a booking to the desk.** The courier's system allows 30 requests a
+  minute per key, and the app keeps to that with its own limiter. If one key gets more than about 30
+  calls a minute (for example, many tests at once on a shared key), a write waits for a free slot for at
+  most 25 seconds. If none frees up, nothing is written, the customer is told the team will confirm,
+  and the chat goes to the ops queue. Waiting longer would risk the caller's request timing out first,
+  and guessing would risk a double booking. Seen once in our own testing on 26 Dec.
+- **Slot hours are assumed:** morning from 9:00, afternoon from 13:00, evening from 17:00 India time. A
+  slot that has started is not offered for today (decision D12). To confirm with the client.
 
 ## Sample data (local only, never committed)
 
