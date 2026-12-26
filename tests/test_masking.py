@@ -11,7 +11,7 @@ def test_name_is_hidden_full_and_first_name():
 
 
 def test_phone_numbers_in_common_formats():
-    for phone in ["9167021521", "+91 9167021521", "+91-91670 21521", "09167021521", "91670 21521"]:
+    for phone in ["9000000000", "+91 9000000000", "+91-90000 00000", "09000000000", "90000 00000"]:
         m = mask(f"call me on {phone} please")
         assert m.text == "call me on <PHONE_1> please", phone
         assert m.tokens["<PHONE_1>"] == phone
@@ -48,7 +48,7 @@ def test_mistyped_pincode_in_an_address_becomes_a_pincode_token():
 
 
 def test_phone_is_not_mistaken_for_a_pincode():
-    m = mask("my number 9167021521 and pin 560001")
+    m = mask("my number 9000000000 and pin 560001")
     assert m.text == "my number <PHONE_1> and pin <PIN_1>"
 
 
@@ -77,7 +77,7 @@ def test_hindi_and_tamil_address_words():
 
 def test_masking_logs_nothing(caplog):
     caplog.set_level(logging.DEBUG)
-    mask("Kavya, 9167021521, Flat 12, 400013", customer_name="Kavya")
+    mask("Kavya, 9000000000, Flat 12, 400013", customer_name="Kavya")
     assert caplog.text == ""
 
 

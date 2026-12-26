@@ -238,3 +238,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. If the customer picks a slot that has started, the bot says so and offers the open slots or another day; after 17:00 it says today's slots are over.
 4. The same check runs again at the write, so a slot that starts between the read-back and the yes is never booked.
 5. The README has a new "Known limitations" section: the burst behaviour (left as it is, by decision) and the assumed slot hours.
+
+**Release check P0s 2 and 3 fixed (27 Dec)**
+1. Opt-out scope (decision G12): for conversations the judges start, only a STOP on that same parcel blocks the opening; for customers the poller finds, a STOP still covers every parcel with that phone.
+2. This fixes the live finding that one STOP silenced every later sandbox test parcel, because the sandbox gives them all the same phone.
+3. Undeliverable pincode (decision G7 changed): the bot asks again once, and only a second undeliverable pincode goes to the desk.
+4. The masking tests now use the made-up number 9000000000 instead of a real-looking one.
+5. Tests: one for each scope, two for the pincode retry; 316 pass.
