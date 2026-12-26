@@ -58,7 +58,7 @@ Never commit `.env`. Deploying: [docs/deploy-render.md](docs/deploy-render.md) l
 venv\Scripts\python -m pytest -q
 ```
 
-289 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
+290 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
 "too many requests", and a stateful pretend TMS that records every write.
 
 ## Judges' endpoints

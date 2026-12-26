@@ -23,7 +23,7 @@ The stub model knows no messages, so for anything the code's word lists don't ca
 Run from the project folder:
     venv\\Scripts\\python scripts\\replay_samples.py          (reads data/sample_conversations.jsonl)
     venv\\Scripts\\python scripts\\replay_samples.py --list   (every failing case)
-    venv\\Scripts\\python scripts\\replay_samples.py --model google/gemini-3.8-flash --budget-usd 1
+    venv\\Scripts\\python scripts\\replay_samples.py --model google/gemini-3.1-flash-lite --budget-usd 1
         (the REAL model through OpenRouter: needs OPENROUTER_API_KEY, costs money; only masked text is sent.
          It stops before starting another sample once the model cost reaches the budget.)
 """
@@ -49,7 +49,7 @@ from app.conversation import ConversationBrain  # noqa: E402
 from app.db import Base, make_engine  # noqa: E402
 from app.llm import StubLanguageModel  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Conversation, LlmUsage  # noqa: E402
+from app.models import Conversation, Event, LlmUsage  # noqa: E402
 from app.rules import date_for_offset  # noqa: E402
 from scripts.pretend_tms import PretendTms, make_ndr  # noqa: E402
 
@@ -144,13 +144,15 @@ def _replay_one(client, Session, tms, llm, sample) -> dict:
             brain.on_silence(convo)  # then the ops queue
         model_calls = s.query(LlmUsage).filter_by(conversation_id=convo_id).count()
         cost = sum(u.cost_inr for u in s.query(LlmUsage).filter_by(conversation_id=convo_id))
+        # A failed model call (no usable reply after the retry) is not in llm_usage, only in the timeline.
+        model_failed = s.query(Event).filter_by(conversation_id=convo_id, type="llm_failed").count() > 0
         outcome = convo.outcome
 
     problem = check(sample, outcome, tms.writes_for(awb))
     if problem is None:
         verdict = "passed_by_code" if model_calls == 0 else "passed_with_model"
     else:
-        verdict = "needs_model" if model_calls else "code_problem"
+        verdict = "model_reply_invalid" if model_failed else "needs_model" if model_calls else "code_problem"
     return {"id": awb, "action": sample["gold"]["action"], "language": sample["language"],
             "first_turn": (sample["customer_turns"] or [""])[0], "verdict": verdict, "problem": problem,
             "model_calls": model_calls, "cost_inr": cost}
@@ -171,6 +173,7 @@ def report(results: list[dict], model_name: str, show: int, out=print, planned: 
         out("    (with the stub, these pass only because its default answer is 'steer back')")
     out(f"Failed: {total - passed}/{total}")
     out(f"  need the real model (free text):              {count['needs_model']}")
+    out(f"  model reply invalid (no usable reply twice):  {count['model_reply_invalid']}")
     out(f"  code problems (no model call, still wrong):   {count['code_problem']}")
     cost = sum(r['cost_inr'] for r in results)
     calls = sum(r['model_calls'] for r in results)
@@ -189,6 +192,7 @@ def report(results: list[dict], model_name: str, show: int, out=print, planned: 
         out(f"{action:<16}{ok:>8}{len(rows):>7}   {need}")
 
     for verdict, title in (("code_problem", "CODE PROBLEMS (fix these first)"),
+                           ("model_reply_invalid", "Model reply invalid (handed to the desk)"),
                            ("needs_model", "Need the real model")):
         rows = [r for r in results if r["verdict"] == verdict]
         if not rows:

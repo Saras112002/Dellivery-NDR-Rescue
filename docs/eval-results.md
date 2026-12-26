@@ -63,8 +63,19 @@ buttons, a plain "yes", STOP and the abuse word list need none.
 The one 3.8 Flash failure, CONV091 (Hindi abuse, "तुम लोग बेकार हो, परेशान मत करो।"): both tries
 returned text that was not valid JSON, most likely cut off by our 400-token reply limit (3.8 Flash
 "thinks" before answering, and its longest replies reached 390 tokens). The bot did the safe thing:
-it handed the chat to the desk, with no write. The report labels this a "code problem" only because a
-failed model call is not saved in llm_usage; it is a model failure, not a rules failure.
+it handed the chat to the desk, with no write. The report first labelled this a "code problem",
+because a failed model call is not saved in llm_usage; it now has its own line, "model reply invalid",
+found from the conversation's llm_failed timeline event.
+
+Default model since 26 Dec: **Gemini 3.1 Flash Lite** (`app/config.py`).
+
+## 26 Dec 2026: the same replay on a real Postgres database
+
+The 300 samples (stub model) on a throwaway local PostgreSQL 18 instead of SQLite: the same 61 / 300,
+no database errors; 300 conversations, 2,490 timeline events and 1,319 messages saved. A real app
+start-up against that Postgres created all six tables, and /health, the desk sign-in, the list and the
+metrics page all worked. The address conversion (`postgresql://` to `postgresql+psycopg://`) is in
+`app/db.py`, tested in `tests/test_models.py`.
 
 Caveat: these are the pilot pack's own samples, and the prompt was written knowing their shape. The
 judges' live messages will be messier, so expect less than 100% live.

@@ -1,5 +1,5 @@
 """scripts/replay_samples.py on a handful of rows copied from sample_conversations.jsonl."""
-from app.llm import StubLanguageModel
+from app.llm import LanguageModelUnavailable, StubLanguageModel
 from app.config import settings
 from scripts.replay_samples import check, replay, report
 
@@ -54,3 +54,17 @@ def test_replay_stops_at_the_budget():
     lines = []
     report(results, "test-model", show=0, out=lines.append, planned=2)
     assert any("1 of 2 samples were not run" in line for line in lines)
+
+
+class BrokenModel:
+    """A model that never gives a usable reply, like CONV091 on Gemini 3.8 Flash."""
+    def understand(self, masked_message, context):
+        raise LanguageModelUnavailable("unusable reply (JSONDecodeError)")
+
+
+def test_a_failed_model_reply_is_not_reported_as_a_code_problem():
+    result = replay([SAMPLES[3]], llm=BrokenModel())[0]
+    assert result["verdict"] == "model_reply_invalid"
+    lines = []
+    report([result], "broken", show=3, out=lines.append)
+    assert any("model reply invalid (no usable reply twice):  1" in line for line in lines)

@@ -217,3 +217,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. All 300 samples through the judges' endpoints: Gemini 3.1 Flash Lite passed 300 of 300 for Rs 5.45; Gemini 3.8 Flash passed 299 of 300 for Rs 27.78.
 4. The one 3.8 Flash miss was a broken reply on both tries (most likely cut off at the 400-token limit); the bot safely handed that chat to the desk.
 5. The deploy guide now lists the language-model settings and says to use Neon's direct connection, not the pooled one.
+
+**Default model, report label and a Postgres check (26 Dec)**
+1. The default model is now Gemini 3.1 Flash Lite ($0.25 in, $1.50 out per million tokens), chosen from the 300-sample runs.
+2. The replay report now says "model reply invalid" when the model gave no usable reply twice, instead of wrongly calling it a code problem; a test covers it.
+3. The app started against a real (throwaway, local) PostgreSQL 18: all six tables were created, and health, sign-in, the list and metrics worked.
+4. All 300 samples replayed on that Postgres gave the same result as on SQLite, with no database errors.
+5. The Neon address conversion already existed in `app/db.py` with a test, so nothing needed adding.
