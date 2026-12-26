@@ -223,10 +223,22 @@ def test_pincode_the_tms_calls_invalid_is_asked_again(session, tms, llm):
     assert convo.status == "active" and tms.writes == []
 
 
-def test_unserviceable_pincode_goes_to_ops_without_a_write(session, tms, llm):
+def test_unserviceable_pincode_is_asked_again_once_then_a_good_one_is_written(session, tms, llm):
+    # G7, changed 27 Dec (release check 11): the brief says "if it isn't serviceable, ask again".
     brain, convo = started(session, tms, llm, reason="ADDRESS_ISSUE")
     reply = say(brain, convo, "Flat 12 MG Road near Shiv temple 560001")
-    assert "don't deliver to that pincode" in reply
+    assert "send the correct 6-digit pincode" in reply
+    assert convo.status == "active" and tms.writes == []
+    assert "400013" in say(brain, convo, "400013")  # the read-back, with the kept line1 and landmark
+    say(brain, convo, "yes")
+    assert [(w[0], w[5]) for w in tms.writes] == [("address", "400013")]
+
+
+def test_second_unserviceable_pincode_goes_to_ops_without_a_write(session, tms, llm):
+    brain, convo = started(session, tms, llm, reason="ADDRESS_ISSUE")
+    say(brain, convo, "Flat 12 MG Road near Shiv temple 560001")
+    reply = say(brain, convo, "560001")
+    assert "passed this to our team" in reply
     assert convo.status == "ops_queue" and convo.ops_reason == "unserviceable"
     assert tms.writes == []
     assert say(brain, convo, "hello?") == ""  # the desk owns it now

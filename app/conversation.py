@@ -259,7 +259,12 @@ class ConversationBrain:
                 convo.pending = dict(pending)
                 return self._say(convo, [replies.text("pincode_invalid", lang)])
             if verdict == "not_serviceable":
-                return self._hand_to_ops(convo, "unserviceable", replies.text("pincode_unserviceable", lang))
+                # G7 (changed 27 Dec): ask again once; a second undeliverable pincode goes to the desk.
+                if self._unserviceable_count(convo) >= 2:
+                    return self._hand_to_ops(convo, "unserviceable", replies.text("pincode_unserviceable", lang))
+                pending.pop("pincode")
+                convo.pending = dict(pending)
+                return self._say(convo, [replies.text("pincode_unserviceable_retry", lang)])
             if verdict == "unavailable":
                 return self._hand_to_ops(convo, "tms_unavailable", replies.text("write_unconfirmed", lang))
             pending["pincode_checked"] = True
@@ -274,6 +279,11 @@ class ConversationBrain:
         return self._say(convo, [replies.text("readback_address", lang, line1=pending["line1"],
                                               landmark=pending["landmark"], city=pending["city"],
                                               pincode=pending["pincode"])])
+
+    def _unserviceable_count(self, convo: Conversation) -> int:
+        """How many undeliverable pincodes this conversation has had, the latest included."""
+        rejected = self.db.query(Event).filter_by(conversation_id=convo.id, type="pincode_rejected")
+        return sum(1 for e in rejected if (e.detail or {}).get("reason") == "not_serviceable")
 
     def _check_pincode(self, convo: Conversation, pincode: str) -> str:
         """'ok', 'invalid', 'not_serviceable' or 'unavailable'. The format is checked in code first,

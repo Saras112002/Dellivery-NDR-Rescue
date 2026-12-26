@@ -117,6 +117,12 @@ TEXT = {
         "hi": "यह पिनकोड सही नहीं लग रहा। कृपया अपना 6 अंकों का पिनकोड भेजें।",
         "ta": "இந்த பின்கோடு சரியாகத் தெரியவில்லை. உங்கள் 6 இலக்க பின்கோடு அனுப்பவும்.",
     },
+    "pincode_unserviceable_retry": {
+        "en": "Sorry, we don't deliver to that pincode yet. Could you check it and send the correct 6-digit pincode?",
+        "hinglish": "Sorry, us pincode par abhi delivery nahi hoti. Please check karke sahi 6 digit pincode bhejiye.",
+        "hi": "माफ़ कीजिए, उस पिनकोड पर अभी डिलीवरी नहीं होती। कृपया जाँच कर सही 6 अंकों का पिनकोड भेजें।",
+        "ta": "மன்னிக்கவும், அந்த பின்கோடுக்கு இப்போது டெலிவரி இல்லை. சரிபார்த்து சரியான 6 இலக்க பின்கோடை அனுப்புங்கள்.",
+    },
     "pincode_unserviceable": {
         "en": "Sorry, we don't deliver to that pincode yet. I've passed this to our team and they will contact you. You can also reach {ops_contact}.",
         "hinglish": "Sorry, us pincode par abhi delivery nahi hoti. Maine yeh hamari team ko bhej diya hai, woh aapse contact karenge. Aap {ops_contact} se bhi baat kar sakte hain.",
