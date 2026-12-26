@@ -91,6 +91,7 @@ YES_PHRASES = {
     "haan sahi hai", "haan theek hai", "haan correct", "bilkul", "kar do",
     "हाँ", "हां", "हा", "जी", "जी हाँ", "हाँ जी", "ठीक है", "सही है", "हाँ सही है", "बिल्कुल",
     "ஆம்", "ஆமாம்", "சரி", "ஆம் சரி", "ஆமாம் சரி", "சரி தான்", "சரிதான்", "ஓகே", "உறுதி",
+    "sari", "seri", "aama", "aamaa",  # Tamil typed in English letters (found 26 Dec: "sari" looped)
 }
 NO_PHRASES = {"no", "nope", "nahi", "nahin", "na", "नहीं", "ना", "இல்லை", "வேண்டாம்", "not now"}
 

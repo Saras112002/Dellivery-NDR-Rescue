@@ -37,12 +37,13 @@ def test_abuse_word_must_be_a_whole_word():
 # --- Clear yes (G6) ----------------------------------------------------------------------------
 
 @pytest.mark.parametrize("message", ["Yes", "yes!", "OK", "haan", "Haan ji", "theek hai", "sahi hai", "हाँ",
-                                     "सही है", "ஆம்", "சரி", "👍"])
+                                     "सही है", "ஆம்", "சரி", "👍", "sari", "Seri", "aama", "aamaa!"])
 def test_clear_yes(message):
     assert rules.is_clear_yes(message)
 
 
-@pytest.mark.parametrize("message", ["yes but make it Friday", "haan kal shaam", "maybe", "hmm", "no", "who is this"])
+@pytest.mark.parametrize("message", ["yes but make it Friday", "haan kal shaam", "maybe", "hmm", "no", "who is this",
+                                     "sari but tuesday", "seri naalai maalai", "aama illa"])
 def test_not_a_clear_yes(message):
     assert not rules.is_clear_yes(message)
 

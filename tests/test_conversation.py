@@ -159,6 +159,16 @@ def test_plain_yes_needs_no_model_call(session, tms, llm):
     assert len(tms.writes) == 1
 
 
+def test_romanised_tamil_yes_books_without_a_model_call(session, tms, llm):
+    # Found 26 Dec on the real model: "sari" after a Tamil read-back repeated the read-back.
+    brain, convo = started(session, tms, llm, language="ta")
+    say(brain, convo, "tomorrow evening")
+    calls_before = len(llm.calls)
+    say(brain, convo, "sari")
+    assert len(llm.calls) == calls_before
+    assert len(tms.writes) == 1
+
+
 # --- Dates: Sunday and out of range ---------------------------------------------------------------
 
 def test_sunday_is_refused_and_valid_days_offered(session, tms, llm):
