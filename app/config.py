@@ -35,9 +35,9 @@ class Settings(BaseSettings):
     # lists still work; free text does not). Prices are OpenRouter's listing, used only if a reply
     # has no cost; USD_TO_INR is approximate, for the rupees-per-rescue metric.
     openrouter_api_key: SecretStr = SecretStr("")
-    openrouter_model: str = "google/gemini-3.8-flash"
-    llm_input_usd_per_million: float = 0.75
-    llm_output_usd_per_million: float = 3.75
+    openrouter_model: str = "google/gemini-3.1-flash-lite"  # chosen 26 Dec, docs/eval-results.md
+    llm_input_usd_per_million: float = 0.25
+    llm_output_usd_per_million: float = 1.50
     usd_to_inr: float = 86.0
 
     # Desk users for the ops console (B6): "name:password,name:password". Names: letters, digits, _ or -.

@@ -56,7 +56,7 @@ Set these under the service's **Environment** tab. Never commit any of them.
 | `POLL_EVERY_MIN` | `5` | Decision B2. |
 
 | `OPENROUTER_API_KEY` | your OpenRouter key | Without it the bot understands buttons and the code word lists only. |
-| `OPENROUTER_MODEL` | the chosen model (see `docs/eval-results.md`) | Default in code: `google/gemini-3.8-flash`. |
+| `OPENROUTER_MODEL` | the chosen model (see `docs/eval-results.md`) | Default in code: `google/gemini-3.1-flash-lite` ($0.25 in, $1.50 out per million tokens). |
 | `LLM_INPUT_USD_PER_MILLION`, `LLM_OUTPUT_USD_PER_MILLION` | the chosen model's prices | Only used if OpenRouter does not return the cost. |
 
 Database: on Neon's "Connect" box, turn connection pooling **off** and copy the direct connection

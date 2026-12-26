@@ -168,10 +168,12 @@ one shipment read only when a write's reply is lost. The pincode is checked when
 not again at the write.
 
 **9. What does it cost per rescued parcel?**
-One model call per customer message, about 400 tokens in and 60 out; at the listed Gemini Flash price
-that is well under one rupee per message. Buttons and plain words like "yes" or "STOP" cost nothing.
-Every call's tokens and rupee cost are stored; the metrics page shows rupees per rescue against the
-₹10 target. (Replace with the real number after the real-model evaluation run.)
+Measured on the 300 samples with Gemini 3.1 Flash Lite: Rs 5.45 in total, about 2 paise per
+conversation, under one model call per conversation, because buttons and plain words like "yes" or
+"STOP" cost nothing. That is a tiny part of the Rs 10 target; the bigger costs in a real rollout
+would be WhatsApp messages and the desk's time. Every call's tokens and rupee cost are stored, and
+the metrics page shows rupees per rescue. I picked Flash Lite over 3.8 Flash: 300/300 against 299/300,
+and about 5 times cheaper.
 
 **10. What would break first at real scale?**
 The single process: the rate limiter and the jobs live in memory, so we can't run two copies. At scale

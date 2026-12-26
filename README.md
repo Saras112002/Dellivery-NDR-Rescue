@@ -81,7 +81,7 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
 | Exactly-once writes: content-based idempotency key, check the shipment before retrying | Built; checked live (one timeline entry for a repeated booking) | `app/tms_client.py` |
 | Poller: first run saves existing NDRs, then new ones start chats (2 calls per run) | Built; checked live | `app/poller.py` |
 | Conversation agent: 9 outcomes, rules in code, read-back and clear yes, 4 languages | Built | `app/conversation.py`, `app/rules.py`, `app/replies.py` |
-| Language model (Gemini Flash via OpenRouter), JSON output, retry, desk on failure, cost logged | Built; waiting for the key | `app/openrouter.py` |
+| Language model (Gemini Flash via OpenRouter), JSON output, retry, desk on failure, cost logged | Built; 300/300 samples with Gemini 3.1 Flash Lite (`docs/eval-results.md`) | `app/openrouter.py` |
 | Masking of names, phones and address digits before the model | Built | `app/masking.py` |
 | Write-back and timeline of every step | Built | `app/conversation.py`, `events` table |
 | Judges' endpoints | Built | `app/eval_api.py` |

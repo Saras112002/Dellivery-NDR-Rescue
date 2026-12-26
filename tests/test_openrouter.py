@@ -68,6 +68,7 @@ def test_a_json_fence_around_the_answer_is_accepted():
 
 def test_cost_is_worked_out_from_prices_when_missing(monkeypatch):
     monkeypatch.setattr(settings, "usd_to_inr", 100.0)
+    monkeypatch.setattr(settings, "llm_input_usd_per_million", 0.75)  # fixed here, whatever the default
     model, _ = model_with(reply(json.dumps(ANSWER), usage={"prompt_tokens": 1_000_000, "completion_tokens": 0}))
     assert model.understand("x", {}).cost_inr == pytest.approx(75.0)  # 1M input tokens x $0.75 x 100
 
