@@ -43,3 +43,14 @@ def test_report_prints_totals():
     report(replay(SAMPLES), "stub", show=3, out=lines.append)
     assert "Passed: 3/4" in lines
     assert any("need the real model" in line and line.endswith("1") for line in lines)
+
+
+def test_replay_stops_at_the_budget():
+    # Each "I never ordered this" call costs Rs 5 here; a Rs 5 budget allows one sample, not a second.
+    llm = StubLanguageModel({"I never ordered this. Cancel it.": {"intent": "rto", "usage": {"cost_inr": 5.0}}})
+    second = dict(SAMPLES[3], conversation_id="CONV004B")
+    results = replay([SAMPLES[3], second], llm=llm, budget_inr=5.0)
+    assert [r["id"] for r in results] == ["CONV004"]
+    lines = []
+    report(results, "test-model", show=0, out=lines.append, planned=2)
+    assert any("1 of 2 samples were not run" in line for line in lines)

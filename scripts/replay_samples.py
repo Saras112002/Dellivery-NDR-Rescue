@@ -23,6 +23,9 @@ The stub model knows no messages, so for anything the code's word lists don't ca
 Run from the project folder:
     venv\\Scripts\\python scripts\\replay_samples.py          (reads data/sample_conversations.jsonl)
     venv\\Scripts\\python scripts\\replay_samples.py --list   (every failing case)
+    venv\\Scripts\\python scripts\\replay_samples.py --model google/gemini-3.8-flash --budget-usd 1
+        (the REAL model through OpenRouter: needs OPENROUTER_API_KEY, costs money; only masked text is sent.
+         It stops before starting another sample once the model cost reaches the budget.)
 """
 import argparse
 import collections
@@ -82,8 +85,10 @@ def check(sample: dict, outcome: str | None, writes: list[tuple]) -> str | None:
     return None if kinds == [expected_kind] else f"wrote {kinds}, expected [{expected_kind}]"
 
 
-def replay(samples: list[dict], llm=None) -> list[dict]:
-    """Run every sample; return one result per sample. Restores settings and overrides afterwards."""
+def replay(samples: list[dict], llm=None, budget_inr: float | None = None, progress=None) -> list[dict]:
+    """Run every sample; return one result per sample. Restores settings and overrides afterwards.
+    With a budget, stops before the next sample once the model cost so far reaches it, so the
+    overshoot is at most one conversation. progress(i, spent_inr) is called after each sample."""
     llm = llm or StubLanguageModel()
     # Each sample is a different customer with its own phone: one customer's STOP must not
     # silence the others (an opt-out is remembered per phone, across conversations).
@@ -109,7 +114,14 @@ def replay(samples: list[dict], llm=None) -> list[dict]:
                                         deps.get_language_model: lambda: llm,
                                         deps.get_clock: lambda: (lambda: NOW)}
             client = TestClient(app)
-            results = [_replay_one(client, Session, tms, llm, sample) for sample in samples]
+            results, spent = [], 0.0
+            for i, sample in enumerate(samples, start=1):
+                if budget_inr is not None and spent >= budget_inr:
+                    break
+                results.append(_replay_one(client, Session, tms, llm, sample))
+                spent += results[-1]["cost_inr"]
+                if progress:
+                    progress(i, spent)
         finally:
             settings.eval_hooks_enabled, settings.key_encryption_secret, app.dependency_overrides = saved
             engine.dispose()
@@ -144,11 +156,13 @@ def _replay_one(client, Session, tms, llm, sample) -> dict:
             "model_calls": model_calls, "cost_inr": cost}
 
 
-def report(results: list[dict], model_name: str, show: int, out=print) -> None:
+def report(results: list[dict], model_name: str, show: int, out=print, planned: int | None = None) -> None:
     total = len(results)
     count = collections.Counter(r["verdict"] for r in results)
     passed = count["passed_by_code"] + count["passed_with_model"]
     out(f"Replayed {total} sample conversations through the judges' endpoints, model: {model_name}")
+    if planned and planned > total:
+        out(f"STOPPED AT THE BUDGET: {planned - total} of {planned} samples were not run.")
     out("('Now' fixed at Monday 28 Dec 2026, 10:00 India time.)\n")
     out(f"Passed: {passed}/{total}")
     out(f"  decided by code alone, no model call:        {count['passed_by_code']}")
@@ -158,7 +172,12 @@ def report(results: list[dict], model_name: str, show: int, out=print) -> None:
     out(f"Failed: {total - passed}/{total}")
     out(f"  need the real model (free text):              {count['needs_model']}")
     out(f"  code problems (no model call, still wrong):   {count['code_problem']}")
-    out(f"Model cost: Rs {sum(r['cost_inr'] for r in results):.2f}\n")
+    cost = sum(r['cost_inr'] for r in results)
+    calls = sum(r['model_calls'] for r in results)
+    out(f"Model cost: Rs {cost:.2f} (about ${cost / settings.usd_to_inr:.2f}) for {calls} model calls")
+    if passed:
+        out(f"  per passed conversation: Rs {cost / passed:.2f}")
+    out("")
 
     out(f"{'gold outcome':<16}{'passed':>8}{'total':>7}   needs model")
     by_action = collections.defaultdict(list)
@@ -188,13 +207,27 @@ def main(argv=None) -> int:
                         help="the pilot pack's sample_conversations.jsonl (default: data/, see README)")
     parser.add_argument("--show", type=int, default=3, help="examples to print per outcome (default 3)")
     parser.add_argument("--list", action="store_true", help="print every failing case")
+    parser.add_argument("--model", help="use this OpenRouter model instead of the stub (costs money)")
+    parser.add_argument("--budget-usd", type=float, help="with --model: stop once the cost reaches this")
     args = parser.parse_args(argv)
 
     sys.stdout.reconfigure(encoding="utf-8")  # Hindi and Tamil text on a Windows console
     with open(args.samples, encoding="utf-8") as f:
         samples = [json.loads(line) for line in f if line.strip()]
-    results = replay(samples)
-    report(results, "stub", show=10_000 if args.list else args.show)
+    llm, budget_inr, progress = None, None, None
+    if args.model:
+        from app.openrouter import OpenRouterModel  # only needed for a real-model run
+        if not settings.openrouter_api_key.get_secret_value():
+            parser.error("--model needs OPENROUTER_API_KEY in .env")
+        llm = OpenRouterModel(model=args.model)
+        if args.budget_usd is not None:
+            budget_inr = args.budget_usd * settings.usd_to_inr
+
+        def progress(i, spent):
+            if i % 25 == 0:
+                print(f"  ... {i}/{len(samples)} samples, Rs {spent:.2f} so far", file=sys.stderr, flush=True)
+    results = replay(samples, llm=llm, budget_inr=budget_inr, progress=progress)
+    report(results, args.model or "stub", show=10_000 if args.list else args.show, planned=len(samples))
     return 0
 
 

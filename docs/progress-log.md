@@ -210,3 +210,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The wrong-reschedule role-play notes cover owning it, showing the timeline, fixing the customer first, naming the possible causes honestly, prevention and closing with a number.
 4. The scoping notes give each trade-off with what was chosen, instead of what, why, and what it costs, plus one sentence to say.
 5. The week-1 notes group the measures into reach, results, safety and value, all from tables we already keep.
+
+**First real-model run (26 Dec)**
+1. One live call per model confirmed the OpenRouter adapter works: both read "kal shaam ko bhej dena bhai" as a re-attempt tomorrow evening.
+2. The replay script gained `--model` (use a real model instead of the stub) and `--budget-usd` (stop before the next sample once the cost reaches the limit), with a test for the budget stop.
+3. All 300 samples through the judges' endpoints: Gemini 3.1 Flash Lite passed 300 of 300 for Rs 5.45; Gemini 3.8 Flash passed 299 of 300 for Rs 27.78.
+4. The one 3.8 Flash miss was a broken reply on both tries (most likely cut off at the 400-token limit); the bot safely handed that chat to the desk.
+5. The deploy guide now lists the language-model settings and says to use Neon's direct connection, not the pooled one.

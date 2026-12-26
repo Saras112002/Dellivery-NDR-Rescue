@@ -118,7 +118,7 @@ Read them in this order: each one only uses the ones above it.
 24. **`scripts/pretend_tms.py`**: a pretend courier system in memory that records every write.
 25. **`scripts/replay_samples.py`**: replays the 300 sample conversations through the judges' endpoints.
 26. **`scripts/one_parcel.py`**: one real write on one fresh test parcel in our own sandbox.
-27. **`tests/`**: 288 tests. Good ones to show: `test_tms_writes.py` (lost replies, never double-booked),
+27. **`tests/`**: 289 tests. Good ones to show: `test_tms_writes.py` (lost replies, never double-booked),
     `test_conversation.py` (every outcome, STOP versus abuse, Sunday, wrong pincode, restart),
     `test_eval_api.py` (exact shapes, the judges' key used for the write).
 

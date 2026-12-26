@@ -40,3 +40,31 @@ pass in tests/test_conversation.py when the stub is given the model's expected a
 
 61 / 300 with the stub: "stop bhejna band karo" (CONV242) is now caught by code, so opt-out is 15 / 15
 and 43 cases are decided by code alone. 239 still need the real model.
+
+## 26 Dec 2026: the real model, two candidates
+
+Run with `scripts\replay_samples.py --model <model> --budget-usd <limit>`. The same 300 samples and
+the same code; only the language model changes. The model sees masked text only. Neither run reached
+its budget (limit $2 in total for both).
+
+| | Gemini 3.1 Flash Lite | Gemini 3.8 Flash |
+|---|---|---|
+| Passed | **300 / 300** | 299 / 300 |
+| decided by code alone, no model call | 43 | 43 |
+| passed after a model call | 257 | 256 |
+| model calls | 268 | 267 |
+| failed model calls (retried) | 0 | 3 |
+| total model cost | Rs 5.45 (about $0.06) | Rs 27.78 (about $0.32) |
+| model cost per passed conversation | Rs 0.02 | Rs 0.09 |
+
+Every gold outcome passed in full with Flash Lite. Under one model call per conversation, because
+buttons, a plain "yes", STOP and the abuse word list need none.
+
+The one 3.8 Flash failure, CONV091 (Hindi abuse, "तुम लोग बेकार हो, परेशान मत करो।"): both tries
+returned text that was not valid JSON, most likely cut off by our 400-token reply limit (3.8 Flash
+"thinks" before answering, and its longest replies reached 390 tokens). The bot did the safe thing:
+it handed the chat to the desk, with no write. The report labels this a "code problem" only because a
+failed model call is not saved in llm_usage; it is a model failure, not a rules failure.
+
+Caveat: these are the pilot pack's own samples, and the prompt was written knowing their shape. The
+judges' live messages will be messier, so expect less than 100% live.
