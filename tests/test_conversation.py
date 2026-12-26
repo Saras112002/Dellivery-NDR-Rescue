@@ -641,3 +641,15 @@ def test_after_17_00_today_is_not_offered_and_asking_for_it_says_why(session, tm
     assert "Thu 24 Dec" not in opening and "Fri 25 Dec or Sat 26 Dec" in opening
     assert "today's delivery slots are over" in say(brain, convo, "today evening")
     assert tms.writes == []
+
+
+def test_poller_scope_still_silences_every_parcel_of_an_opted_out_phone(session, tms, llm):
+    # G12: per-phone memory stays for real customers the poller finds.
+    first = new_conversation(session)
+    brain = ConversationBrain(session, tms, llm, now=lambda: NOW)
+    brain.start(first)
+    say(brain, first, "STOP")
+    second = new_conversation(session)  # same phone_hash "ph1", a different parcel
+    assert brain.start(second) == [] and second.silenced
+    third = new_conversation(session)
+    assert len(brain.start(third, opt_out_scope="parcel")) == 1  # judge-started: per parcel only

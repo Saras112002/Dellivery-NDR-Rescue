@@ -168,3 +168,16 @@ def test_very_long_message_is_cut_to_1000_characters(setup):
     with Session() as s:
         stored = s.query(Message).filter_by(conversation_id=convo_id, sender="customer").one()
         assert len(stored.text) == 1000
+
+
+def test_stop_on_one_test_parcel_does_not_silence_another_with_the_same_phone(setup):
+    # Release check 12, found live: the sandbox gives every test parcel the same phone, and a STOP
+    # remembered per phone silenced every later judge conversation (decision G12).
+    client, tms, _ = setup
+    first = start(client, awb="AWB1").json()["conversation_id"]
+    send(client, first, "STOP")
+    assert tms.writes_for("AWB1")[0][0] == "opt_out"
+    other = start(client, awb="AWB2").json()  # same phone as AWB1, different parcel
+    assert len(other["messages"]) == 1
+    again = start(client, awb="AWB1").json()  # the parcel that said STOP stays silent
+    assert again["messages"] == []

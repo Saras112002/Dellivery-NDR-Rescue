@@ -59,10 +59,13 @@ class ConversationBrain:
         """The current time as this brain sees it (fixed in tests)."""
         return self._now()
 
-    def start(self, convo: Conversation) -> list[str]:
-        """Send the opening message for this conversation's NDR."""
+    def start(self, convo: Conversation, opt_out_scope: str = "phone") -> list[str]:
+        """Send the opening message for this conversation's NDR, unless the customer opted out.
+        opt_out_scope "phone" (customers the poller finds): a STOP on any parcel with this phone counts.
+        "parcel" (conversations the judges start): only a STOP on this same parcel counts, because the
+        sandbox gives every test parcel the same phone (decision G12, found by release check 12)."""
         ship = self._shipment(convo)
-        if self._opted_out_before(ship):
+        if self._parcel_opted_out(ship) or (opt_out_scope == "phone" and self._opted_out_before(ship)):
             convo.silenced, convo.status, convo.state = True, "opted_out", "closed"
             self._event(convo, "not_started_opted_out")
             self.db.commit()
@@ -480,6 +483,11 @@ class ConversationBrain:
         last = (self.db.query(Message).filter_by(conversation_id=convo.id, sender="bot")
                 .order_by(Message.id.desc()).first())
         return last.text if last else ""
+
+    def _parcel_opted_out(self, ship: Shipment) -> bool:
+        """Did the customer send STOP in any conversation about this parcel? (Logged even if the
+        courier's opt-out write failed.)"""
+        return self.db.query(Event).filter_by(shipment_id=ship.id, type="stop_requested").first() is not None
 
     def _opted_out_before(self, ship: Shipment) -> bool:
         return bool(ship.phone_hash) and self.db.query(OptOut).filter_by(

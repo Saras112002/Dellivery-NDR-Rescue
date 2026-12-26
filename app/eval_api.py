@@ -67,7 +67,8 @@ def start_conversation(body: StartRequest, brain: ConversationBrain = Depends(ge
     session.flush()
     session.add(Event(shipment_id=ship.id, conversation_id=convo.id, type="ndr_seen",
                       detail={"source": "eval", "reason_code": ship.reason_code, "attempt_no": ship.attempt_no}))
-    messages = brain.start(convo)  # saves everything
+    # Per parcel, not per phone: every sandbox test parcel has the same phone (decision G12).
+    messages = brain.start(convo, opt_out_scope="parcel")  # saves everything
     return {"conversation_id": convo.id, "messages": _texts(messages)}
 
 
