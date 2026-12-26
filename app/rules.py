@@ -7,7 +7,7 @@ import re
 import unicodedata
 from datetime import date, datetime, timedelta
 
-from app.timeutils import allowed_reattempt_dates, today_ist
+from app.timeutils import allowed_reattempt_dates, open_slots, today_ist
 
 SUNDAY = 6
 
@@ -150,10 +150,18 @@ def date_for_offset(day_offset: int, now: datetime | None = None) -> date:
 
 
 def check_reattempt_date(day: date, now: datetime | None = None) -> str:
-    """'ok', 'sunday' or 'out_of_range'. Sunday is reported first so the reply can say why."""
+    """'ok', 'sunday', 'today_closed' (every slot today has started, D12) or 'out_of_range'.
+    The specific reasons come first so the reply can say why."""
     if day.weekday() == SUNDAY:
         return "sunday"
+    if day == today_ist(now) and not open_slots(day, now):
+        return "today_closed"
     return "ok" if day in allowed_reattempt_dates(now) else "out_of_range"
+
+
+def slot_still_open(day: date, slot: str, now: datetime | None = None) -> bool:
+    """False for a slot that has already started today (decision D12)."""
+    return slot in open_slots(day, now)
 
 
 # --- Pincode format ------------------------------------------------------------------------------

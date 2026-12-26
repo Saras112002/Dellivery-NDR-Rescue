@@ -86,6 +86,7 @@ Last updated: 24 December 2026.
 | D11 | Does the courier's system count "today" in Indian time or world standard time? | Practice call between 00:00 and 05:30 Indian time, when the two dates differ. |
 | D8 | Do the judges allow 30 seconds per request? | **Assumed.** |
 | D9 | How do the judges test "no reply", given their endpoint waits for each answer? | Not stated. **Assumption** to note in the architecture document. |
+| D12 | When do the slots start? The brief names morning, afternoon and evening but gives no hours. | **Assumed (27 Dec): morning 9:00, afternoon 13:00, evening 17:00 India time.** Once a slot has started it cannot be booked for today, and only open slots are offered; at 17:00 today drops out of the offered days. Checked again at the write, in case a slot starts between the read-back and the yes. To confirm with the client. Found 26 Dec: "tonight at 9" at 10:17 PM was read back for that same evening. |
 
 ## E. Still to set up (owner: Saras)
 

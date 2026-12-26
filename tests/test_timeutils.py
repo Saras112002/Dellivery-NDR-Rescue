@@ -1,6 +1,8 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from app.timeutils import allowed_reattempt_dates, is_allowed_reattempt_date, today_ist
+import pytest
+
+from app.timeutils import allowed_reattempt_dates, is_allowed_reattempt_date, open_slots, today_ist
 
 
 def utc(*args):
@@ -37,3 +39,31 @@ def test_rejects_sunday_past_and_too_far():
     assert not is_allowed_reattempt_date(date(2026, 12, 23), now)  # yesterday
     assert not is_allowed_reattempt_date(date(2026, 12, 28), now)  # 4 days ahead
     assert is_allowed_reattempt_date(date(2026, 12, 26), now)
+
+
+# --- Today's slots close once they start (decision D12: 9:00, 13:00, 17:00 India time) ----------
+
+def ist(hour, minute=0):
+    """Thu 24 Dec 2026 at hour:minute in India, given as UTC like the server's clock (India = UTC+5:30)."""
+    return utc(2026, 12, 24, 0, 0) + timedelta(hours=hour - 5, minutes=minute - 30)
+
+
+@pytest.mark.parametrize("hour, minute, expected", [
+    (8, 59, ["morning", "afternoon", "evening"]),
+    (9, 0, ["afternoon", "evening"]),      # morning has started
+    (12, 59, ["afternoon", "evening"]),
+    (13, 0, ["evening"]),
+    (16, 59, ["evening"]),
+    (17, 0, []),                           # evening has started: nothing left today
+])
+def test_todays_open_slots(hour, minute, expected):
+    assert open_slots(date(2026, 12, 24), ist(hour, minute)) == expected
+
+
+def test_later_days_keep_every_slot():
+    assert open_slots(date(2026, 12, 25), ist(23, 0)) == ["morning", "afternoon", "evening"]
+
+
+def test_today_drops_out_of_the_offer_at_17_00():
+    assert allowed_reattempt_dates(ist(16, 59))[0] == date(2026, 12, 24)
+    assert allowed_reattempt_dates(ist(17, 0)) == [date(2026, 12, 25), date(2026, 12, 26)]  # Sun 27 skipped

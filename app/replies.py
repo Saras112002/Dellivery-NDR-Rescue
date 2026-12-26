@@ -76,10 +76,16 @@ TEXT = {
         "ta": "எந்த நாள் வசதி? {options} அன்று வர முடியும்.",
     },
     "ask_slot": {
-        "en": "What time on {date}: morning, afternoon or evening?",
-        "hinglish": "{date} ko kis time: subah, dopahar ya shaam?",
-        "hi": "{date} को किस समय: सुबह, दोपहर या शाम?",
-        "ta": "{date} அன்று எந்த நேரம்: காலை, மதியம் அல்லது மாலை?",
+        "en": "What time on {date}: {slots}?",
+        "hinglish": "{date} ko kis time: {slots}?",
+        "hi": "{date} को किस समय: {slots}?",
+        "ta": "{date} அன்று எந்த நேரம்: {slots}?",
+    },
+    "slot_started": {
+        "en": "Sorry, the {slot} slot on {date} has already started. We can come that day in the {slots}, or on {options}.",
+        "hinglish": "Sorry, {date} ka {slot} ka time shuru ho chuka hai. Us din {slots} aa sakte hain, ya {options} ko.",
+        "hi": "माफ़ कीजिए, {date} को {slot} का समय शुरू हो चुका है। उस दिन {slots} आ सकते हैं, या {options} को।",
+        "ta": "மன்னிக்கவும், {date} {slot} நேரம் ஏற்கனவே தொடங்கிவிட்டது. அன்று {slots} வரலாம், அல்லது {options} அன்று.",
     },
     "offer_dates_sunday": {
         "en": "Sorry, we don't deliver on Sundays. We can come on {options}. Which suits you?",
@@ -92,6 +98,12 @@ TEXT = {
         "hinglish": "Sorry, hum sirf agle kuch dinon mein deliver kar sakte hain: {options}. Kaunsa din theek hai?",
         "hi": "माफ़ कीजिए, हम सिर्फ़ अगले कुछ दिनों में डिलीवरी कर सकते हैं: {options}। कौन सा दिन ठीक है?",
         "ta": "மன்னிக்கவும், அடுத்த சில நாட்களில் மட்டுமே டெலிவரி செய்ய முடியும்: {options}. எது வசதி?",
+    },
+    "offer_dates_today_closed": {
+        "en": "Sorry, today's delivery slots are over. We can come on {options}. Which suits you?",
+        "hinglish": "Sorry, aaj ke delivery slots khatam ho gaye hain. Hum {options} ko aa sakte hain. Kaunsa din theek hai?",
+        "hi": "माफ़ कीजिए, आज के डिलीवरी के समय ख़त्म हो गए हैं। हम {options} को आ सकते हैं। कौन सा दिन ठीक है?",
+        "ta": "மன்னிக்கவும், இன்றைய டெலிவரி நேரங்கள் முடிந்துவிட்டன. {options} அன்று வர முடியும். எது வசதி?",
     },
     "ask_address_missing": {
         "en": "Thanks. I still need your {missing}.",
@@ -248,6 +260,13 @@ def format_options(days: list[date], lang: str) -> str:
 
 def slot_name(slot: str, lang: str) -> str:
     return SLOT_NAMES[lang_or_default(lang)][slot]
+
+
+def format_slots(slots: list[str], lang: str) -> str:
+    """["morning", "afternoon", "evening"] -> "morning, afternoon or evening" (in `lang`)."""
+    joiner = {"en": " or ", "hinglish": " ya ", "hi": " या ", "ta": " அல்லது "}[lang_or_default(lang)]
+    names = [slot_name(s, lang) for s in slots]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + joiner + names[-1]
 
 
 def text(key: str, lang: str | None, **values) -> str:

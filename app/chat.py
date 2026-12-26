@@ -8,6 +8,7 @@ There is no login: the conversation id is a random, unguessable number (decision
 that customer. The page asks for new messages every few seconds, so reminders and messages from
 the desk appear without a reload.
 """
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,7 +20,7 @@ from app.conversation import ConversationBrain
 from app.deps import get_brain
 from app.llm import SLOTS
 from app.models import Conversation, Message, Shipment
-from app.timeutils import allowed_reattempt_dates, today_ist
+from app.timeutils import allowed_reattempt_dates, open_slots, today_ist
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 router = APIRouter()
@@ -49,8 +50,11 @@ def _buttons(brain: ConversationBrain, convo: Conversation) -> list[dict]:
     today = today_ist(brain.now())
     days = [{"label": replies.format_date(day, lang), "text": replies.format_date(day, lang),
              "choice": {"day_offset": (day - today).days}} for day in allowed_reattempt_dates(brain.now())]
+    # Once the customer has picked today, show only today's slots that have not started (D12).
+    picked = (convo.pending or {}).get("day_offset")
+    shown = open_slots(today + timedelta(days=picked), brain.now()) if picked is not None else SLOTS
     slots = [{"label": replies.slot_name(slot, lang), "text": replies.slot_name(slot, lang),
-              "choice": {"slot": slot}} for slot in SLOTS]
+              "choice": {"slot": slot}} for slot in shown]
     return days + slots
 
 

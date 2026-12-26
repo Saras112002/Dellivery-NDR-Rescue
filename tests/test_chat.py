@@ -101,3 +101,13 @@ def test_typed_stop_silences_and_removes_buttons(setup):
 def test_empty_message_is_refused(setup):
     client, convo_id, *_ = setup
     assert client.post(f"/api/chat/{convo_id}/messages", json={"text": "  "}).status_code == 422
+
+
+def test_after_picking_today_only_open_slot_buttons_are_shown(setup):
+    # NOW is Thursday 10:00 in India: today's morning has started, so after tapping today
+    # only afternoon and evening are offered (D12).
+    client, convo_id, *_ = setup
+    buttons = client.get(f"/api/chat/{convo_id}").json()["buttons"]
+    press(client, convo_id, buttons[0])  # Thu 24 Dec (today)
+    labels = [b["label"] for b in client.get(f"/api/chat/{convo_id}").json()["buttons"]]
+    assert labels[-2:] == ["afternoon", "evening"] and "morning" not in labels

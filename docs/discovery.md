@@ -63,6 +63,7 @@ and our own calls to the courier system's (TMS) sandbox. Details: `docs/tms-note
 ## Open questions and risks
 - Does the TMS count "today" in Indian time or UTC? Only visible between 00:00 and 05:30 IST.
 - How long are duplicate-protection keys remembered?
+- When do the slots start? We assume morning 9:00, afternoon 13:00, evening 17:00 IST, and stop offering a slot today once it has started.
 - How will the judges test "no reply", given their endpoint waits for each answer? We assume our reminder job.
 - One app process only: the rate limiter and the jobs live in memory, so two copies would break both.
 

@@ -590,3 +590,54 @@ def test_model_gets_todays_date_in_india_time(session, tms, llm):
     brain, convo = started(session, tms, llm)
     say(brain, convo, "who won the match?")
     assert llm.calls[-1][1]["today"] == "Thursday 24 December 2026 (India time)"
+
+
+# --- Today's slots close once they start (D12) -----------------------------------------------------
+
+AFTERNOON_2PM = datetime(2026, 12, 24, 8, 30, tzinfo=timezone.utc)  # Thursday 14:00 in India
+TODAY_ANSWERS = {
+    "today morning": {"intent": "reattempt", "details": {"day_offset": 0, "slot": "morning"}},
+    "today": {"intent": "reattempt", "details": {"day_offset": 0}},
+    "evening": {"intent": "reattempt", "details": {"slot": "evening"}},
+    "today evening": {"intent": "reattempt", "details": {"day_offset": 0, "slot": "evening"}},
+}
+
+
+def test_a_slot_that_has_started_today_is_refused_with_the_open_ones(session, tms):
+    convo = new_conversation(session)
+    brain = ConversationBrain(session, tms, StubLanguageModel(TODAY_ANSWERS), now=lambda: AFTERNOON_2PM)
+    brain.start(convo)
+    reply = say(brain, convo, "today morning")
+    assert "morning slot on Thu 24 Dec has already started" in reply
+    assert "in the evening, or on Fri 25 Dec or Sat 26 Dec" in reply
+    assert convo.pending == {"intent": "reattempt", "day_offset": 0} and tms.writes == []
+    assert "Thu 24 Dec in the evening" in say(brain, convo, "evening")  # the read-back
+
+
+def test_asking_the_time_for_today_offers_only_open_slots(session, tms):
+    convo = new_conversation(session)
+    brain = ConversationBrain(session, tms, StubLanguageModel(TODAY_ANSWERS), now=lambda: AFTERNOON_2PM)
+    brain.start(convo)
+    assert say(brain, convo, "today") == "What time on Thu 24 Dec: evening?"
+
+
+def test_slot_starting_between_read_back_and_yes_is_not_written(session, tms):
+    clock = {"now": datetime(2026, 12, 24, 11, 28, tzinfo=timezone.utc)}  # 16:58 in India
+    convo = new_conversation(session)
+    brain = ConversationBrain(session, tms, StubLanguageModel(TODAY_ANSWERS), now=lambda: clock["now"])
+    brain.start(convo)
+    assert "Thu 24 Dec in the evening" in say(brain, convo, "today evening")
+    clock["now"] = datetime(2026, 12, 24, 11, 31, tzinfo=timezone.utc)  # 17:01: evening has started
+    reply = say(brain, convo, "yes")
+    assert tms.writes == []
+    assert reply == "Sorry, today's delivery slots are over. We can come on Fri 25 Dec or Sat 26 Dec. Which suits you?"
+
+
+def test_after_17_00_today_is_not_offered_and_asking_for_it_says_why(session, tms):
+    evening = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)  # 17:30 in India
+    convo = new_conversation(session)
+    brain = ConversationBrain(session, tms, StubLanguageModel(TODAY_ANSWERS), now=lambda: evening)
+    opening = " ".join(brain.start(convo))
+    assert "Thu 24 Dec" not in opening and "Fri 25 Dec or Sat 26 Dec" in opening
+    assert "today's delivery slots are over" in say(brain, convo, "today evening")
+    assert tms.writes == []

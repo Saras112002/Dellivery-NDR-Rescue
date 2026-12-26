@@ -12,6 +12,10 @@ IST = ZoneInfo("Asia/Kolkata")
 MAX_DAYS_AHEAD = 3  # re-attempt: today up to 3 days ahead
 SUNDAY = 6  # date.weekday(): Monday is 0, Sunday is 6
 
+# When each slot starts, in India time. ASSUMED (the brief gives no hours; decision D12): once a slot
+# has started it can no longer be booked for today, so at 17:00 today drops out of the offer.
+SLOT_START_HOUR = {"morning": 9, "afternoon": 13, "evening": 17}
+
 
 def now_ist() -> datetime:
     return datetime.now(timezone.utc).astimezone(IST)
@@ -23,11 +27,21 @@ def today_ist(now: datetime | None = None) -> date:
     return now.astimezone(IST).date()
 
 
+def open_slots(day: date, now: datetime | None = None) -> list[str]:
+    """Slots that can still be booked on `day`: all three on a later day; today, only those that
+    have not started yet (at 13:00 India time, only "evening" is left)."""
+    now_in_india = (now or datetime.now(timezone.utc)).astimezone(IST)
+    if day != now_in_india.date():
+        return list(SLOT_START_HOUR)
+    return [slot for slot, hour in SLOT_START_HOUR.items() if now_in_india.hour < hour]
+
+
 def allowed_reattempt_dates(now: datetime | None = None) -> list[date]:
-    """Dates a customer may pick: today to MAX_DAYS_AHEAD days ahead in IST, never Sunday."""
+    """Dates a customer may pick: today to MAX_DAYS_AHEAD days ahead in IST, never Sunday, and
+    today only while one of its slots is still open."""
     today = today_ist(now)
     days = [today + timedelta(days=n) for n in range(MAX_DAYS_AHEAD + 1)]
-    return [d for d in days if d.weekday() != SUNDAY]
+    return [d for d in days if d.weekday() != SUNDAY and open_slots(d, now)]
 
 
 def is_allowed_reattempt_date(day: date, now: datetime | None = None) -> bool:

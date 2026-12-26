@@ -29,7 +29,7 @@ from app.crypto import decrypt_key
 from app.llm import SLOTS, LanguageModel, LanguageModelUnavailable, Understanding
 from app.masking import has_tokens, looks_like_address, mask, unmask, unmask_details
 from app.models import Conversation, Event, LlmUsage, Message, OptOut, Shipment
-from app.timeutils import IST, allowed_reattempt_dates
+from app.timeutils import IST, allowed_reattempt_dates, open_slots
 from app.tms_client import PincodeRejected, TmsClient, TmsError, TmsUnavailable, WriteUnconfirmed
 
 log = logging.getLogger(__name__)
@@ -37,6 +37,9 @@ log = logging.getLogger(__name__)
 # Writes that change the delivery. Only these are blocked after a final outcome (C12, G5).
 # Opt-out is not one of them: STOP is always written, as legal requires (G1).
 DELIVERY_INTENTS = ("reattempt", "address_update", "prepaid", "rto")
+# Which message explains a refused re-attempt date (rules.check_reattempt_date).
+DATE_REFUSAL = {"sunday": "offer_dates_sunday", "today_closed": "offer_dates_today_closed",
+                "out_of_range": "offer_dates_range"}
 FINAL_OUTCOMES = ("rto", "opt_out", "reattempt")  # decision G5
 KNOWN_REASONS = ("CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED",
                  "CUSTOMER_REFUSED", "COD_NOT_READY")
@@ -223,12 +226,14 @@ class ConversationBrain:
                 pending.pop("day_offset")
                 convo.pending = pending
                 self._event(convo, "date_rejected", {"reason": verdict})
-                key = "offer_dates_sunday" if verdict == "sunday" else "offer_dates_range"
-                return self._say(convo, [replies.text(key, lang, options=self._options(convo))])
+                return self._say(convo, [replies.text(DATE_REFUSAL[verdict], lang, options=self._options(convo))])
         if "day_offset" not in pending:
             return self._say(convo, [replies.text("ask_day", lang, options=self._options(convo))])
+        if "slot" in pending and not self._slot_open(pending):
+            return self._slot_started(convo, pending)
         if "slot" not in pending:
-            return self._say(convo, [replies.text("ask_slot", lang, date=self._day_label(convo, pending))])
+            return self._say(convo, [replies.text("ask_slot", lang, date=self._day_label(convo, pending),
+                                                  slots=self._open_slot_names(convo, pending))])
 
         convo.state = "confirming"
         return self._say(convo, [replies.text("readback_reattempt", lang, date=self._day_label(convo, pending),
@@ -302,11 +307,15 @@ class ConversationBrain:
         try:
             if intent == "reattempt":
                 day = rules.date_for_offset(pending["day_offset"], self._now())
-                if rules.check_reattempt_date(day, self._now()) != "ok":
-                    # The day passed midnight between read-back and yes: offer fresh dates instead.
+                verdict = rules.check_reattempt_date(day, self._now())
+                if verdict != "ok":
+                    # Midnight, or 17:00 today, passed between read-back and yes: offer fresh dates instead.
                     pending.pop("day_offset")
                     convo.pending, convo.state = pending, "checking"
-                    return self._say(convo, [replies.text("offer_dates_range", lang, options=self._options(convo))])
+                    return self._say(convo, [replies.text(DATE_REFUSAL[verdict], lang, options=self._options(convo))])
+                if not self._slot_open(pending):
+                    # The slot started between read-back and yes (e.g. 16:58, then 17:01): ask again.
+                    return self._slot_started(convo, pending)
                 result = self.tms.reattempt(key, awb, convo.id, day.isoformat(), pending["slot"])
                 fields = {"day_offset": pending["day_offset"], "slot": pending["slot"], "date": day.isoformat()}
                 done = replies.text("done_reattempt", lang, date=replies.format_date(day, lang),
@@ -443,6 +452,26 @@ class ConversationBrain:
 
     def _options(self, convo: Conversation) -> str:
         return replies.format_options(allowed_reattempt_dates(self._now()), convo.language)
+
+    def _slot_open(self, pending: dict) -> bool:
+        day = rules.date_for_offset(pending["day_offset"], self._now())
+        return rules.slot_still_open(day, pending["slot"], self._now())
+
+    def _open_slot_names(self, convo: Conversation, pending: dict) -> str:
+        day = rules.date_for_offset(pending["day_offset"], self._now())
+        return replies.format_slots(open_slots(day, self._now()), convo.language)
+
+    def _slot_started(self, convo: Conversation, pending: dict) -> list[str]:
+        """Today's chosen slot has already started (D12): drop it, offer the open ones or another day."""
+        slot = pending.pop("slot")
+        convo.pending, convo.state = pending, "checking"
+        self._event(convo, "slot_rejected", {"slot": slot, "reason": "already_started"})
+        later = [d for d in allowed_reattempt_dates(self._now())
+                 if d != rules.date_for_offset(pending["day_offset"], self._now())]
+        return self._say(convo, [replies.text("slot_started", convo.language, slot=replies.slot_name(slot, convo.language),
+                                              date=self._day_label(convo, pending),
+                                              slots=self._open_slot_names(convo, pending),
+                                              options=replies.format_options(later, convo.language))])
 
     def _day_label(self, convo: Conversation, pending: dict) -> str:
         return replies.format_date(rules.date_for_offset(pending["day_offset"], self._now()), convo.language)
