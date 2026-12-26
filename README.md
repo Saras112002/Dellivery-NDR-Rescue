@@ -5,18 +5,18 @@ An agent that rescues failed cash-on-delivery parcels for Dellivery. It finds ea
 reaches one structured outcome, reads it back, writes it to the TMS **exactly once**, and shows
 everything to the ops desk, who can take over any chat.
 
-- **Live app:** _to be added after deploy_ (health check: `/health`)
+- **Live app:** https://dellivery-ndr-rescue-eqx0.onrender.com (health check: [/health](https://dellivery-ndr-rescue-eqx0.onrender.com/health))
 - **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) · **Discovery:** [docs/discovery.md](docs/discovery.md) ·
   **Decisions:** [docs/decisions.md](docs/decisions.md) · **TMS findings:** [docs/tms-notes.md](docs/tms-notes.md)
 
 ## Test logins (ops console)
 
-Console: `<live app>/console/login`
+Console: https://dellivery-ndr-rescue-eqx0.onrender.com/console/login
 
 | Name | Password |
 |---|---|
-| `asha` | _to be added: set in `OPS_USERS` on the live app_ |
-| `ravi` | _to be added_ |
+| `asha` | `PASSWORD_HERE` |
+| `ravi` | `PASSWORD_HERE` |
 
 These are demo accounts for the judges only.
 

@@ -224,3 +224,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The app started against a real (throwaway, local) PostgreSQL 18: all six tables were created, and health, sign-in, the list and metrics worked.
 4. All 300 samples replayed on that Postgres gave the same result as on SQLite, with no database errors.
 5. The Neon address conversion already existed in `app/db.py` with a test, so nothing needed adding.
+
+**Release check Part 1 on the live app (27 Dec)**
+1. Ran the 27 checks against the live link with our laptop sandbox key and two throwaway sandbox tenants (never the production key); results are in `docs/release-check.md`.
+2. P0 found and fixed: an empty message to the judges' endpoint made the model invent "tomorrow morning", and the next message booked it; the endpoint now refuses empty messages and cuts long ones, like the chat page.
+3. P0 open for Saras: the sandbox gives every test parcel the same phone, so one STOP silences every later test conversation on that key.
+4. P0 open for Saras: decision G7 sends an unserviceable pincode to the desk, but CLAUDE.md says ask again.
+5. The README now has the live link and the desk login names; the passwords are left for Saras.
