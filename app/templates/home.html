@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 720px; margin: 30px auto;">
+  <h2 style="margin-top: 0;">Dellivery NDR Rescue</h2>
+  <p>An agent that rescues failed cash-on-delivery parcels: it finds each new failed delivery in the
+     courier's system, chats with the customer in their language, agrees one outcome, writes it back
+     exactly once, and shows everything to the ops desk.</p>
+
+  <h3>Ops desk</h3>
+  <p><a href="/console/login">Desk console sign-in</a>: the conversation list, timelines, take over a
+     chat, and metrics. The desk test logins are in the
+     <a href="https://github.com/Saras112002/Dellivery-NDR-Rescue#test-logins-ops-console">README</a>.</p>
+
+  <h3>Customer chat</h3>
+  <p>Each customer has a chat page at <code>/chat/{conversation id}</code>, with date and slot buttons.
+     To start a demo chat, sign in to the console, type a sandbox tracking number into
+     <em>Start a chat</em>, then open the conversation's <em>Customer link</em>.</p>
+
+  <h3>Judges' evaluation endpoints</h3>
+  <p><code>POST /api/eval/conversations</code> starts a conversation, and
+     <code>POST /api/eval/conversations/{id}/messages</code> sends one customer message.
+     Request and reply shapes are in the README.</p>
+
+  <p class="muted">Health check: <a href="/health">/health</a></p>
+</div>
+{% endblock %}

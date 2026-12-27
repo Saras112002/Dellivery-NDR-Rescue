@@ -2,7 +2,8 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
 
 from app import chat, console, eval_api, jobs, models  # noqa: F401  (importing models registers the tables on Base)
 from app.config import settings
@@ -28,6 +29,12 @@ app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
 app.include_router(eval_api.router)  # answers 404 unless EVAL_HOOKS_ENABLED=true
 app.include_router(chat.router)
 app.include_router(console.router)
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    """A plain landing page: what this is and where to go. No data and no secrets on it."""
+    return console.templates.TemplateResponse(request, "home.html", {"user": None})
 
 
 @app.get("/health")
