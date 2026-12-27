@@ -59,7 +59,7 @@ Never commit `.env`. Deploying: [docs/deploy-render.md](docs/deploy-render.md) l
 venv\Scripts\python -m pytest -q
 ```
 
-360 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
+370 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
 "too many requests", and a stateful pretend TMS that records every write.
 
 ## Judges' endpoints
@@ -94,7 +94,7 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
 | Safety: STOP in 4 languages, abuse before STOP, no promises, no contradicting writes | Built | `app/rules.py`, `app/conversation.py` |
 | Evaluation on the 300 samples | 300/300 with Gemini 3.1 Flash Lite (stub baseline 61/300) | `scripts/replay_samples.py`, `docs/eval-results.md` |
 | Deploy | Live on Render with Neon Postgres; release checks Part 1 and Part 2 run on the live link | `docs/deploy-render.md`, `docs/release-check.md` |
-| Per-brand rules: allowed actions and slots per brand (demo: Lenskart Lite no prepaid, Pepperfry afternoon or evening only), shown on the conversation view | Built; not visible on a live demo chat, because every sandbox parcel is Wakefit (default rules) | `app/brand_config.json`, `app/brands.py` |
+| Per-brand rules: allowed actions and slots per brand (demo: Nykaa no prepaid, Pepperfry afternoon or evening only), shown on the conversation view | Built; every brand in the judges' data keeps the default rules (tested), so it is not visible on a live demo chat (sandbox parcels are Wakefit) | `app/brand_config.json`, `app/brands.py` |
 | Not built | WhatsApp or Telegram, per-brand tone, voice | |
 
 ## Known limitations

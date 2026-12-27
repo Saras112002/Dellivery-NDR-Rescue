@@ -329,12 +329,12 @@ def test_list_has_summary_cards_and_highlights_chats_waiting_for_the_desk(db):
 
 def test_view_shows_the_brands_rules(db):
     default_id = add_conversation(db, "AWB-B1", brand="BrandX")
-    lenskart_id = add_conversation(db, "AWB-B2", brand="Lenskart Lite")
+    lenskart_id = add_conversation(db, "AWB-B2", brand="Nykaa")
     pepperfry_id = add_conversation(db, "AWB-B3", brand="Pepperfry")
     asha = signed_in()
     default = asha.get(f"/console/conversations/{default_id}").text
     assert "Brand rules" in default and "default rules" in default and "✗" not in default
     lenskart = asha.get(f"/console/conversations/{lenskart_id}").text
-    assert "custom rules for Lenskart Lite" in lenskart and "✗ Switch to prepaid" in lenskart
+    assert "custom rules for Nykaa" in lenskart and "✗ Switch to prepaid" in lenskart
     pepperfry = asha.get(f"/console/conversations/{pepperfry_id}").text
     assert "Slots: afternoon, evening" in pepperfry

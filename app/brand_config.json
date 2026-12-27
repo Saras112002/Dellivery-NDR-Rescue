@@ -5,7 +5,7 @@
     "slots": ["morning", "afternoon", "evening"]
   },
   "brands": {
-    "Lenskart Lite": {"actions": ["reattempt", "address_update", "rto"]},
+    "Nykaa": {"actions": ["reattempt", "address_update", "rto"]},
     "Pepperfry": {"slots": ["afternoon", "evening"]}
   }
 }

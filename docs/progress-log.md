@@ -294,3 +294,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Pepperfry, not Wakefit, carries the slot rule: every sandbox parcel (very likely the judges' too) is Wakefit, so a no-morning rule there would fail their tests.
 4. The console's conversation view shows the brand's rules; tone was skipped (it would need new templates in four languages).
 5. Tests: the default changes nothing (openings word for word, prepaid still works, the 300-sample stub replay identical at 61/300), Lenskart refuses prepaid, Pepperfry hides and refuses morning, mistakes in the file stop the app; 360 pass.
+
+**Brand rules moved off the judges' brands (27 Dec)**
+1. The "no prepaid" demo rule moved from Lenskart Lite to Nykaa: Lenskart Lite has 201 parcels in `ndr_events.jsonl`, so the judges could test it.
+2. Every brand in `ndr_events.jsonl` now keeps the default rules, and a test lists all ten and checks each one.
+3. The data file is not in the repository, so the test names the brands itself (taken from the file).
+4. Pepperfry (slots) and Nykaa (prepaid) appear in neither the judges' data nor the sandbox.
+5. Decision G13, the README and the tests updated.

@@ -57,7 +57,7 @@ def say(brain, convo, text):
 def test_default_allows_everything_and_unknown_brands_get_the_default():
     assert brands.DEFAULT.actions == brands.ALL_ACTIONS and brands.DEFAULT.slots == brands.ALL_SLOTS
     assert brands.rules_for("BrandX") == brands.DEFAULT and brands.rules_for(None) == brands.DEFAULT
-    assert not brands.rules_for("Lenskart Lite").allows("prepaid")
+    assert not brands.rules_for("Nykaa").allows("prepaid")
     assert brands.rules_for("Pepperfry").slots == ("afternoon", "evening")
     assert brands.rules_for("Wakefit") == brands.DEFAULT  # every sandbox parcel is Wakefit: unrestricted
 
@@ -96,31 +96,31 @@ def test_default_brand_still_offers_online_payment_and_switches_to_prepaid(sessi
     assert tms.writes == [("prepaid", "AWB1")]
 
 
-# --- Lenskart Lite: no switch to prepaid ----------------------------------------------------------
+# --- Nykaa (not in the judges' data): no switch to prepaid ----------------------------------------------------------
 
-def test_lenskart_lite_does_not_offer_online_payment(session):
-    *_, opening = chat(session, "Lenskart Lite", reason="COD_NOT_READY")
+def test_nykaa_does_not_offer_online_payment(session):
+    *_, opening = chat(session, "Nykaa", reason="COD_NOT_READY")
     assert "Rs 499" in opening and "online" not in opening
 
 
-def test_lenskart_lite_refuses_prepaid_politely_and_offers_the_allowed_options(session):
-    brain, convo, tms, _ = chat(session, "Lenskart Lite", reason="COD_NOT_READY")
+def test_nykaa_refuses_prepaid_politely_and_offers_the_allowed_options(session):
+    brain, convo, tms, _ = chat(session, "Nykaa", reason="COD_NOT_READY")
     reply = say(brain, convo, "I'll pay online")
     assert "can't be switched to online payment" in reply and "Thu 24 Dec" in reply and "return" in reply
     assert say(brain, convo, "yes") and tms.writes == []  # nothing was read back, so "yes" writes nothing
     assert session.query(Event).filter_by(type="action_not_allowed").count() == 1
 
 
-def test_lenskart_lite_never_writes_prepaid_even_if_a_read_back_were_pending(session):
-    brain, convo, tms, _ = chat(session, "Lenskart Lite", reason="COD_NOT_READY")
+def test_nykaa_never_writes_prepaid_even_if_a_read_back_were_pending(session):
+    brain, convo, tms, _ = chat(session, "Nykaa", reason="COD_NOT_READY")
     convo.pending, convo.state = {"intent": "prepaid"}, "confirming"  # as if something slipped through
     session.commit()
     say(brain, convo, "yes")
     assert tms.writes == []
 
 
-def test_lenskart_lite_refuses_prepaid_in_hindi(session):
-    brain, convo, _, _ = chat(session, "Lenskart Lite", reason="COD_NOT_READY", language="hi")
+def test_nykaa_refuses_prepaid_in_hindi(session):
+    brain, convo, _, _ = chat(session, "Nykaa", reason="COD_NOT_READY", language="hi")
     assert "ऑनलाइन में नहीं बदला जा सकता" in say(brain, convo, "मैं ऑनलाइन पे करूँगा")
 
 
@@ -152,3 +152,15 @@ def test_pepperfry_never_writes_a_morning_slot_even_if_a_read_back_were_pending(
 def test_restricted_brand_never_gets_the_models_free_text_reply(session):
     brain, convo, _, _ = chat(session, "Pepperfry")
     assert "Pay online" not in say(brain, convo, "who won the match?")
+
+
+# Every brand in the judges' data (ndr_events.jsonl, which is not in the repository, so listed here)
+# and the sandbox's Wakefit must behave exactly as without brand rules.
+JUDGES_BRANDS = ["The Souled Store", "Bombay Shaving Co", "boAt", "Lenskart Lite", "Sugar Cosmetics", "Snitch",
+                 "Wakefit", "Bewakoof", "Plum", "Mamaearth"]
+
+
+@pytest.mark.parametrize("brand", JUDGES_BRANDS)
+def test_every_brand_in_the_judges_data_uses_the_default_rules(brand):
+    assert brand not in brands.BRANDS
+    assert brands.rules_for(brand) == brands.DEFAULT
