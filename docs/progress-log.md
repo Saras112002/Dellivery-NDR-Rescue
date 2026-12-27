@@ -259,3 +259,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Fix: chats started from the console ("Start a chat" and "Start a demo chat") now check opt-out per parcel, like the judges' endpoint (decision G12 extended).
 4. Real customers found by the poller still check per phone, so one STOP covers all their parcels.
 5. Test: STOP on one demo chat, then a new demo chat still gets its opening message; it fails without the fix. 329 pass.
+
+**UI polish: customer chat, console summary, home page (27 Dec)**
+1. Customer chat: a WhatsApp-style header (brand initial, brand name, "Dellivery delivery help"), bubble tails, the time under each message, and a "typing..." bubble while the bot works.
+2. On phones the buttons and the input bar stay at the bottom of the screen, and every button is at least 44 pixels tall, so it is easy to tap.
+3. The chat API adds a "times" list beside the messages, so the message shape the tests rely on is unchanged.
+4. Console list: four summary cards at the top (in progress, waiting for the desk, resolved, rescued %), and chats waiting for the desk are highlighted in orange.
+5. Home page: a hero line with "Desk console" and "Start a demo chat" buttons (both lead to sign-in). No behaviour changes; 332 tests pass.

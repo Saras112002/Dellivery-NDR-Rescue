@@ -20,7 +20,7 @@ from app.conversation import ConversationBrain
 from app.deps import get_brain
 from app.llm import SLOTS
 from app.models import Conversation, Message, Shipment
-from app.timeutils import allowed_reattempt_dates, open_slots, today_ist
+from app.timeutils import IST, allowed_reattempt_dates, as_utc, open_slots, today_ist
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 router = APIRouter()
@@ -69,7 +69,9 @@ def chat_page(request: Request, conversation_id: str, brain: ConversationBrain =
 def chat_state(conversation_id: str, brain: ConversationBrain = Depends(get_brain)):
     convo = _conversation(brain, conversation_id)
     messages = (brain.db.query(Message).filter_by(conversation_id=convo.id).order_by(Message.id).all())
+    # "times" sits beside "messages" (same order), so the message shape stays exactly as before.
     return {"messages": [{"sender": m.sender, "text": m.text} for m in messages],
+            "times": [as_utc(m.created_at).astimezone(IST).strftime("%H:%M") for m in messages],
             "buttons": _buttons(brain, convo)}
 
 

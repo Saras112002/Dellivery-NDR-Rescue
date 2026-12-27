@@ -124,9 +124,13 @@ def conversation_list(request: Request, status: str = "", reason: str = "", bran
     options = {"status": choices(Conversation.status), "reason": choices(Shipment.reason_code),
                "brand": choices(Shipment.brand), "language": choices(Conversation.language)}
     chosen = {"status": status, "reason": reason, "brand": brand, "language": language}
+    # Summary cards at the top: across every conversation, not just the filtered ones.
+    m = compute_metrics(session)
+    summary = {"in_progress": session.query(Conversation).filter_by(status="active").count(),
+               "waiting": m["in_ops_queue"], "resolved": m["resolved"], "rescued_pct": m["rescued_pct"]}
     return templates.TemplateResponse(request, "console_list.html", {
         "user": user, "rows": rows, "options": options, "chosen": chosen, "limit": LIST_LIMIT,
-        "reasons": labels.REASONS, "languages": labels.LANGUAGES})
+        "reasons": labels.REASONS, "languages": labels.LANGUAGES, "summary": summary})
 
 
 # --- One conversation: details, messages, timeline, takeover --------------------------------------

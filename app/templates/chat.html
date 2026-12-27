@@ -2,48 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ brand }} delivery · Dellivery</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: #e5ddd5; height: 100vh; display: flex; flex-direction: column; }
-  header { background: #075e54; color: #fff; padding: 12px 16px; font-weight: 600; }
-  header small { display: block; font-weight: 400; opacity: .8; }
-  #log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
-  .msg { max-width: 80%; padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; line-height: 1.35; box-shadow: 0 1px 1px rgba(0,0,0,.1); }
-  .bot, .agent { background: #fff; align-self: flex-start; }
-  .agent::before { content: "Dellivery team"; display: block; font-size: 12px; color: #075e54; font-weight: 600; }
-  .customer { background: #dcf8c6; align-self: flex-end; }
-  #buttons { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
-  #buttons button { border: 1px solid #075e54; background: #fff; color: #075e54; border-radius: 16px; padding: 6px 12px; cursor: pointer; }
-  form { display: flex; gap: 8px; padding: 8px 12px; background: #f0f0f0; }
-  input { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid #ccc; font-size: 16px; }
-  form button { background: #075e54; color: #fff; border: 0; border-radius: 20px; padding: 0 16px; }
+  html, body { height: 100%; }
+  /* 100dvh follows the phone's real visible height (the address bar comes and goes). */
+  body { margin: 0; font-family: system-ui, sans-serif; background: #e5ddd5; height: 100vh; height: 100dvh;
+         display: flex; flex-direction: column; color: #111; }
+  header { position: sticky; top: 0; z-index: 2; background: #075e54; color: #fff; padding: 10px 14px;
+           display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: #25d366; color: #fff; display: flex;
+            align-items: center; justify-content: center; font-weight: 700; font-size: 18px; flex-shrink: 0; }
+  .who { line-height: 1.25; min-width: 0; }
+  .who strong { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who small { opacity: .85; font-size: 13px; }
+
+  #log { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { position: relative; max-width: 82%; padding: 7px 10px 5px; border-radius: 8px; white-space: pre-wrap;
+         line-height: 1.4; font-size: 15px; box-shadow: 0 1px 1px rgba(0,0,0,.13); word-wrap: break-word; }
+  .msg .time { display: block; text-align: right; font-size: 11px; color: #667; margin-top: 2px; }
+  .bot, .agent { background: #fff; align-self: flex-start; border-top-left-radius: 0; }
+  .customer { background: #dcf8c6; align-self: flex-end; border-top-right-radius: 0; }
+  /* Bubble tails: a small triangle at the top corner, like WhatsApp. */
+  .bot::after, .agent::after { content: ""; position: absolute; top: 0; left: -8px;
+                               border-top: 8px solid #fff; border-left: 8px solid transparent; }
+  .customer::after { content: ""; position: absolute; top: 0; right: -8px;
+                     border-top: 8px solid #dcf8c6; border-right: 8px solid transparent; }
+  .agent .from { display: block; font-size: 12px; color: #075e54; font-weight: 600; }
+  .typing { color: #667; font-style: italic; }
+  .typing span { animation: blink 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
+  /* The buttons and the input stay at the bottom of the screen. */
+  #bottom { position: sticky; bottom: 0; background: #f0f0f0; padding-bottom: env(safe-area-inset-bottom); }
+  #buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 2px; }
+  #buttons:empty { display: none; }
+  #buttons button { min-height: 44px; border: 1px solid #075e54; background: #fff; color: #075e54;
+                    border-radius: 22px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
+  #buttons button:active { background: #dcf8c6; }
+  form { display: flex; gap: 8px; padding: 8px 12px 10px; }
+  input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 14px; border-radius: 22px; border: 1px solid #ccc;
+          font-size: 16px; }
+  form button { min-width: 64px; min-height: 44px; background: #075e54; color: #fff; border: 0; border-radius: 22px;
+                padding: 0 16px; font-size: 15px; cursor: pointer; }
+  @media (min-width: 700px) { #log, #buttons, form { padding-left: 15%; padding-right: 15%; } .msg { max-width: 60%; } }
 </style>
 </head>
 <body>
-<header>{{ brand }} order<small>Delivery help from Dellivery</small></header>
+<header>
+  <div class="avatar">{{ (brand or "D")[0] | upper }}</div>
+  <div class="who"><strong>{{ brand }} order</strong><small>Dellivery delivery help</small></div>
+</header>
 <div id="log"></div>
-<div id="buttons"></div>
-<form id="form" autocomplete="off">
-  <input id="text" placeholder="Type a message" maxlength="1000">
-  <button type="submit">Send</button>
-</form>
+<div id="bottom">
+  <div id="buttons"></div>
+  <form id="form" autocomplete="off">
+    <input id="text" placeholder="Type a message" maxlength="1000">
+    <button type="submit">Send</button>
+  </form>
+</div>
 <script>
   const id = {{ conversation_id | tojson }};
   const log = document.getElementById("log");
   const buttons = document.getElementById("buttons");
   let shown = -1, busy = false;
 
+  // textContent, never innerHTML: a message can never inject code into the page.
+  function bubble(sender, text, time) {
+    const div = document.createElement("div");
+    div.className = "msg " + sender;
+    if (sender === "agent") {
+      const from = document.createElement("span");
+      from.className = "from";
+      from.textContent = "Dellivery team";
+      div.append(from);
+    }
+    div.append(text);
+    const t = document.createElement("span");
+    t.className = "time";
+    t.textContent = time || "";
+    div.append(t);
+    return div;
+  }
+
   function render(state) {
-    // textContent, never innerHTML: a message can never inject code into the page.
     if (state.messages.length !== shown) {
-      log.replaceChildren(...state.messages.map(m => {
-        const div = document.createElement("div");
-        div.className = "msg " + m.sender;
-        div.textContent = m.text;
-        return div;
-      }));
+      log.replaceChildren(...state.messages.map((m, i) => bubble(m.sender, m.text, (state.times || [])[i])));
       shown = state.messages.length;
       log.scrollTop = log.scrollHeight;
     }
@@ -56,13 +102,26 @@
   }
 
   async function refresh() {
+    if (busy) return;  // don't wipe the "typing…" bubble while a reply is on its way
     const r = await fetch("/api/chat/" + id);
     if (r.ok) render(await r.json());
+  }
+
+  // Shown at once while the bot works: the customer's own message, then "typing…".
+  function showPending(text) {
+    const now = new Date().toTimeString().slice(0, 5);
+    const typing = document.createElement("div");
+    typing.className = "msg bot typing";
+    typing.innerHTML = "typing<span>.</span><span>.</span><span>.</span>";  // fixed text, no user data
+    log.append(bubble("customer", text, now), typing);
+    buttons.replaceChildren();
+    log.scrollTop = log.scrollHeight;
   }
 
   async function send(text, choice) {
     if (busy || !text.trim()) return;
     busy = true;
+    showPending(text);
     try {
       await fetch("/api/chat/" + id + "/messages", {
         method: "POST", headers: {"Content-Type": "application/json"},
@@ -70,6 +129,7 @@
       });
     } finally {
       busy = false;
+      shown = -1;  // redraw from the server's copy, which replaces the pending bubbles
       await refresh();
     }
   }

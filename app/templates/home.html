@@ -1,28 +1,33 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<div class="card" style="max-width: 720px; margin: 30px auto;">
-  <h2 style="margin-top: 0;">Dellivery NDR Rescue</h2>
-  <p>An agent that rescues failed cash-on-delivery parcels: it finds each new failed delivery in the
-     courier's system, chats with the customer in their language, agrees one outcome, writes it back
-     exactly once, and shows everything to the ops desk.</p>
-
-  <h3>Ops desk</h3>
-  <p><a href="/console/login">Desk console sign-in</a>: the conversation list, timelines, take over a
-     chat, and metrics. The desk test logins are in the
+<section class="hero">
+  <h1>Dellivery NDR Rescue</h1>
+  <p>An agent that chats with customers about failed cash-on-delivery parcels, in their own language,
+     and books the fix in the courier's system exactly once.</p>
+  <a class="btn" href="/console/login">Desk console</a>
+  <a class="btn secondary" href="/console/login">Start a demo chat</a>
+  <p class="muted" style="font-size: 14px; margin-top: 14px;">Both lead to the desk sign-in; the test logins are in the
      <a href="https://github.com/Saras112002/Dellivery-NDR-Rescue#test-logins-ops-console">README</a>.</p>
+</section>
 
-  <h3>Customer chat</h3>
-  <p>Each customer has a chat page at <code>/chat/{conversation id}</code>, with date and slot buttons.
-     <strong>Try it:</strong> <a href="/console">Start a demo chat</a> (sign in, pick a failure reason
-     and a language, press <em>Start demo chat</em>). It creates a test failed delivery in our sandbox
-     and opens the customer chat, so no tracking number is needed.</p>
-
-  <h3>Judges' evaluation endpoints</h3>
-  <p><code>POST /api/eval/conversations</code> starts a conversation, and
-     <code>POST /api/eval/conversations/{id}/messages</code> sends one customer message.
-     Request and reply shapes are in the README.</p>
-
-  <p class="muted">Health check: <a href="/health">/health</a></p>
+<div class="cards" style="max-width: 960px; margin: 0 auto 20px;">
+  <div class="card">
+    <h3 style="margin-top: 0;">Ops desk</h3>
+    <p>The conversation list with filters, each chat's timeline, take over any chat, and the metrics.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top: 0;">Customer chat</h3>
+    <p>Each customer gets a WhatsApp-style page at <code>/chat/{conversation id}</code>, with date and slot
+       buttons. <em>Start a demo chat</em> (after sign-in) picks a failure reason and a language, creates a
+       test parcel in our sandbox and opens its chat, so no tracking number is needed.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top: 0;">Judges' evaluation endpoints</h3>
+    <p><code>POST /api/eval/conversations</code> starts a conversation;
+       <code>POST /api/eval/conversations/{id}/messages</code> sends one customer message.
+       Request and reply shapes are in the README.</p>
+  </div>
 </div>
+<p class="muted" style="text-align: center;">Health check: <a href="/health">/health</a></p>
 {% endblock %}

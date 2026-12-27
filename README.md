@@ -145,5 +145,6 @@ Every commit is small and explained in `docs/progress-log.md`.
 | Evaluation | Replay script for the 300 samples | Read the stub baseline (61/300) and which cases need the model | Samples stay out of the repository (`data/`, ignored) |
 | Language model | OpenRouter adapter | — | — |
 | Console polish | Demo-chat button, plain-English labels, timeline sentences, seconds in metrics | Asked for each one; checked that the demo uses only our sandbox key and that events still hold no message text | — |
+| UI polish | WhatsApp-style chat page, console summary cards, home page hero | Asked for each one; no behaviour changes; message text still shown with textContent only | — |
 | Documents | First drafts of discovery, architecture, this README | Reviewing on Saturday | — |
 | Still to do myself | | Native-speaker check of the Hindi and Tamil templates; the real-model evaluation run; the live checks | |

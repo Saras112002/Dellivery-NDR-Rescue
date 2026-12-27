@@ -18,3 +18,4 @@ def test_home_page_returns_200_with_the_main_links():
     assert 'href="/console/login"' in page and "/chat/" in page
     assert "POST /api/eval/conversations" in page
     assert "Start a demo chat" in page
+    assert 'class="hero"' in page and ">Desk console</a>" in page

@@ -2,6 +2,12 @@
 {% block title %}Conversations{% endblock %}
 {% block content %}
 <h2>Conversations</h2>
+<div class="cards">
+  <a class="stat" href="/console?status=active"><span class="num">{{ summary.in_progress }}</span>In progress</a>
+  <a class="stat waiting" href="/console?status=ops_queue"><span class="num">{{ summary.waiting }}</span>Waiting for the desk</a>
+  <a class="stat" href="/console?status=resolved"><span class="num">{{ summary.resolved }}</span>Resolved</a>
+  <a class="stat" href="/console/metrics"><span class="num">{{ summary.rescued_pct if summary.rescued_pct is not none else "—" }}{% if summary.rescued_pct is not none %}%{% endif %}</span>Rescued (of contacted)</a>
+</div>
 <form method="get" class="card">
   {% for name in ["status", "reason", "brand", "language"] %}
   <label>{{ name | capitalize }}
@@ -35,7 +41,7 @@
   <tr><th>Started (IST)</th><th>Tracking number</th><th>Brand</th><th>Reason</th><th>Language</th>
       <th>Status</th><th>Outcome</th><th>With</th></tr>
   {% for convo, ship in rows %}
-  <tr>
+  <tr{% if convo.status == "ops_queue" %} class="row-waiting"{% endif %}>
     <td><a href="/console/conversations/{{ convo.id }}">{{ convo.created_at | ist }}</a></td>
     <td>{{ ship.awb }}</td>
     <td>{{ ship.brand }}</td>

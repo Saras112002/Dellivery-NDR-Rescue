@@ -316,3 +316,12 @@ def test_stop_on_one_demo_chat_does_not_silence_the_next_demo_chat(db, our_sandb
         convo = s.get(Conversation, second["conversation_id"])
         assert convo.status == "active"
         assert s.query(Message).filter_by(conversation_id=convo.id, sender="bot").count() == 1  # its opening
+
+
+def test_list_has_summary_cards_and_highlights_chats_waiting_for_the_desk(db):
+    add_conversation(db, "AWB-Q", status="ops_queue")
+    add_conversation(db, "AWB-P", status="active")
+    add_conversation(db, "AWB-D", status="resolved", outcome="reattempt", resolved_at=None)
+    html = signed_in().get("/console").text
+    assert 'class="cards"' in html and "Waiting for the desk</a>" in html and "Rescued (of contacted)" in html
+    assert html.count('class="row-waiting"') == 1

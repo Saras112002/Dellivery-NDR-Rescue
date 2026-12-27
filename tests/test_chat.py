@@ -111,3 +111,17 @@ def test_after_picking_today_only_open_slot_buttons_are_shown(setup):
     press(client, convo_id, buttons[0])  # Thu 24 Dec (today)
     labels = [b["label"] for b in client.get(f"/api/chat/{convo_id}").json()["buttons"]]
     assert labels[-2:] == ["afternoon", "evening"] and "morning" not in labels
+
+
+def test_page_has_the_whatsapp_style_header_and_a_bottom_bar(setup):
+    client, convo_id, *_ = setup
+    page = client.get(f"/chat/{convo_id}").text
+    assert 'class="avatar">B<' in page and "Dellivery delivery help" in page
+    assert 'id="bottom"' in page and 'id="buttons"' in page and "typing" in page
+
+
+def test_state_gives_a_time_for_every_message_in_indian_time(setup):
+    client, convo_id, *_ = setup
+    state = client.get(f"/api/chat/{convo_id}").json()
+    assert len(state["times"]) == len(state["messages"])
+    assert all(len(t) == 5 and t[2] == ":" for t in state["times"])  # "HH:MM"
