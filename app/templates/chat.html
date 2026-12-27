@@ -5,62 +5,81 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ brand }} delivery · Dellivery</title>
 <style>
+  :root { --brand: #0b5e55; --brand-dark: #0a3d37; --wall: #efeae2; --bot: #fff; --me: #d9fdd3;
+          --text: #111827; --muted: #6b7280; --tick: #53bdeb;
+          --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   /* 100dvh follows the phone's real visible height (the address bar comes and goes). */
-  body { margin: 0; font-family: system-ui, sans-serif; background: #e5ddd5; height: 100vh; height: 100dvh;
-         display: flex; flex-direction: column; color: #111; }
-  header { position: sticky; top: 0; z-index: 2; background: #075e54; color: #fff; padding: 10px 14px;
-           display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  body { margin: 0; font-family: var(--font); color: var(--text); height: 100vh; height: 100dvh;
+         display: flex; flex-direction: column;
+         /* Wallpaper: beige with a faint dot pattern, drawn by CSS (no image files). */
+         background-color: var(--wall);
+         background-image: radial-gradient(rgba(0,0,0,.06) 1px, transparent 1.2px);
+         background-size: 18px 18px; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--brand); color: #fff; padding: 8px 12px;
+           display: flex; align-items: center; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .back { color: #fff; text-decoration: none; font-size: 22px; line-height: 1; padding: 4px 2px; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; background: #25d366; color: #fff; display: flex;
             align-items: center; justify-content: center; font-weight: 700; font-size: 18px; flex-shrink: 0; }
   .who { line-height: 1.25; min-width: 0; }
   .who strong { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .who small { opacity: .85; font-size: 13px; }
+  .who small { opacity: .85; font-size: 12.5px; }
 
-  #log { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .msg { position: relative; max-width: 82%; padding: 7px 10px 5px; border-radius: 8px; white-space: pre-wrap;
-         line-height: 1.4; font-size: 15px; box-shadow: 0 1px 1px rgba(0,0,0,.13); word-wrap: break-word; }
-  .msg .time { display: block; text-align: right; font-size: 11px; color: #667; margin-top: 2px; }
-  .bot, .agent { background: #fff; align-self: flex-start; border-top-left-radius: 0; }
-  .customer { background: #dcf8c6; align-self: flex-end; border-top-right-radius: 0; }
+  #log { flex: 1; overflow-y: auto; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 6px; }
+  /* line-height 1.45 so Hindi and Tamil script (tall marks above and below) never clip. */
+  .msg { position: relative; max-width: 80%; padding: 6px 9px 4px; border-radius: 8px; white-space: pre-wrap;
+         line-height: 1.45; font-size: 15px; box-shadow: 0 1px .5px rgba(0,0,0,.13); overflow-wrap: anywhere; }
+  .msg .time { float: right; margin: 6px 0 -2px 10px; font-size: 11px; color: var(--muted); line-height: 1; }
+  .msg .ticks { color: var(--tick); margin-left: 3px; letter-spacing: -2px; }
+  .bot, .agent { background: var(--bot); align-self: flex-start; border-top-left-radius: 0; }
+  .customer { background: var(--me); align-self: flex-end; border-top-right-radius: 0; }
   /* Bubble tails: a small triangle at the top corner, like WhatsApp. */
   .bot::after, .agent::after { content: ""; position: absolute; top: 0; left: -8px;
-                               border-top: 8px solid #fff; border-left: 8px solid transparent; }
+                               border-top: 8px solid var(--bot); border-left: 8px solid transparent; }
   .customer::after { content: ""; position: absolute; top: 0; right: -8px;
-                     border-top: 8px solid #dcf8c6; border-right: 8px solid transparent; }
-  .agent .from { display: block; font-size: 12px; color: #075e54; font-weight: 600; }
-  .typing { color: #667; font-style: italic; }
-  .typing span { animation: blink 1.2s infinite; }
-  .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
-  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+                     border-top: 8px solid var(--me); border-right: 8px solid transparent; }
+  .agent .from { display: block; font-size: 12px; color: var(--brand); font-weight: 600; }
+  /* "typing…": three dots that pulse in turn. */
+  .typing { padding: 10px 14px; }
+  .typing span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%; background: #9ca3af;
+                 font-size: 0; animation: bounce 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: .15s; } .typing span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }
 
-  /* The buttons and the input stay at the bottom of the screen. */
-  #bottom { position: sticky; bottom: 0; background: #f0f0f0; padding-bottom: env(safe-area-inset-bottom); }
-  #buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 2px; }
+  /* Quick replies and the input stay at the bottom; the chips scroll sideways. */
+  #bottom { position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  #buttons { display: flex; flex-wrap: nowrap; gap: 8px; padding: 6px 12px 4px; overflow-x: auto;
+             scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #buttons::-webkit-scrollbar { display: none; }
   #buttons:empty { display: none; }
-  #buttons button { min-height: 44px; border: 1px solid #075e54; background: #fff; color: #075e54;
-                    border-radius: 22px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
-  #buttons button:active { background: #dcf8c6; }
-  form { display: flex; gap: 8px; padding: 8px 12px 10px; }
-  input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 14px; border-radius: 22px; border: 1px solid #ccc;
-          font-size: 16px; }
-  form button { min-width: 64px; min-height: 44px; background: #075e54; color: #fff; border: 0; border-radius: 22px;
-                padding: 0 16px; font-size: 15px; cursor: pointer; }
+  #buttons button { flex: 0 0 auto; min-height: 40px; border: 1.5px solid var(--brand); background: #fff;
+                    color: var(--brand); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 15px;
+                    font-weight: 500; cursor: pointer; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  #buttons button:active { background: var(--me); }
+  form { display: flex; align-items: center; gap: 8px; padding: 6px 10px 10px; }
+  input { flex: 1; min-width: 0; height: 46px; padding: 0 16px; border-radius: 23px; border: 0; font: inherit;
+          font-size: 16px; line-height: 1.45; background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.1); }
+  input:focus { outline: 2px solid rgba(11,94,85,.25); }
+  form button { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--brand);
+                color: #fff; font-size: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  form button:hover { background: var(--brand-dark); }
+  form button svg { width: 22px; height: 22px; fill: #fff; margin-left: 2px; }
   @media (min-width: 700px) { #log, #buttons, form { padding-left: 15%; padding-right: 15%; } .msg { max-width: 60%; } }
 </style>
 </head>
 <body>
 <header>
+  <a class="back" href="#" onclick="history.back(); return false;" aria-label="Back">&#8592;</a>
   <div class="avatar">{{ (brand or "D")[0] | upper }}</div>
-  <div class="who"><strong>{{ brand }} order</strong><small>Dellivery delivery help</small></div>
+  <div class="who"><strong>{{ brand }} order</strong><small>Dellivery · usually replies instantly</small></div>
 </header>
 <div id="log"></div>
 <div id="bottom">
   <div id="buttons"></div>
   <form id="form" autocomplete="off">
     <input id="text" placeholder="Type a message" maxlength="1000">
-    <button type="submit">Send</button>
+    <button type="submit" aria-label="Send">Send<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
   </form>
 </div>
 <script>
@@ -83,6 +102,12 @@
     const t = document.createElement("span");
     t.className = "time";
     t.textContent = time || "";
+    if (sender === "customer") {
+      const ticks = document.createElement("span");
+      ticks.className = "ticks";
+      ticks.textContent = "✓✓";
+      t.append(ticks);
+    }
     div.append(t);
     return div;
   }

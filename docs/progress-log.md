@@ -266,3 +266,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The chat API adds a "times" list beside the messages, so the message shape the tests rely on is unchanged.
 4. Console list: four summary cards at the top (in progress, waiting for the desk, resolved, rescued %), and chats waiting for the desk are highlighted in orange.
 5. Home page: a hero line with "Desk console" and "Start a demo chat" buttons (both lead to sign-in). No behaviour changes; 332 tests pass.
+
+**Restyle: design tokens, console, chat, home (27 Dec)**
+1. All colours, radii and the shadow are CSS variables at the top of base.html (brand green, dark header, amber for "Waiting for the desk", green for resolved), with a system font only: no external fonts or files.
+2. Console: dark header with a "D" logo mark and the current page underlined; KPI cards in 4 columns (2 on phones); filters, demo chat and tracking number in one card; table with a sticky header, row hover, coloured status pills and an amber edge on rows waiting for the desk.
+3. Conversation view: two columns on desktop, one on phones; messages as chat bubbles; the timeline as a vertical line with dots.
+4. Customer chat: back arrow, "Dellivery · usually replies instantly", dotted beige wallpaper, green customer bubbles with blue ticks, chips in a sideways-scrolling row, a round send button; line height 1.45 so Hindi and Tamil script never clip.
+5. Home: soft green hero, the language strip, three feature cards. No behaviour changes; checked with screenshots on a throwaway local database; 332 tests pass.
