@@ -8,13 +8,24 @@
     <select name="{{ name }}" onchange="this.form.submit()">
       <option value="">all</option>
       {% for value in options[name] %}
-      <option value="{{ value }}" {% if chosen[name] == value %}selected{% endif %}>{{ value }}</option>
+      {% set shown = value | reason_label if name == "reason" else (value | status_label if name == "status" else (value | language_label if name == "language" else value)) %}
+      <option value="{{ value }}" {% if chosen[name] == value %}selected{% endif %}>{{ shown }}</option>
       {% endfor %}
     </select>
   </label>
   {% endfor %}
   <a href="/console">clear filters</a>
   <span class="muted" style="float: right;">Refreshes every 15 seconds · newest {{ limit }} shown</span>
+</form>
+<form id="demo" class="card">
+  <strong>Start a demo chat</strong>: creates a test failed delivery in our sandbox and opens the customer chat.
+  <select id="demo-reason">
+    {% for code, name in reasons.items() %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+  </select>
+  <select id="demo-language">
+    {% for code, name in languages.items() %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+  </select>
+  <button>Start demo chat</button> <span id="demo-error" class="error"></span>
 </form>
 <form id="start" class="card">
   Start a chat for a failed delivery in our sandbox:
@@ -28,11 +39,11 @@
     <td><a href="/console/conversations/{{ convo.id }}">{{ convo.created_at | ist }}</a></td>
     <td>{{ ship.awb }}</td>
     <td>{{ ship.brand }}</td>
-    <td>{{ ship.reason_code }}</td>
-    <td>{{ convo.language or "" }}</td>
-    <td><span class="pill {{ convo.status }}">{{ convo.status }}</span>
-        {% if convo.ops_reason %}<span class="muted">{{ convo.ops_reason }}</span>{% endif %}</td>
-    <td>{{ convo.outcome or "" }}</td>
+    <td title="{{ ship.reason_code }}">{{ ship.reason_code | reason_label }}</td>
+    <td title="{{ convo.language or '' }}">{{ convo.language | language_label }}</td>
+    <td><span class="pill {{ convo.status }}" title="{{ convo.status }}">{{ convo.status | status_label }}</span>
+        {% if convo.ops_reason %}<span class="muted" title="{{ convo.ops_reason }}">{{ convo.ops_reason | ops_reason_label }}</span>{% endif %}</td>
+    <td title="{{ convo.outcome or '' }}">{{ convo.outcome | outcome_label }}</td>
     <td>{{ convo.assigned_to }}</td>
   </tr>
   {% else %}
@@ -47,7 +58,18 @@
     if (r.ok) location.href = "/console/conversations/" + body.conversation_id;
     else document.getElementById("error").textContent = body.detail;
   };
+  document.getElementById("demo").onsubmit = async e => {
+    e.preventDefault();
+    const r = await postJson("/console/api/demo", {reason_code: document.getElementById("demo-reason").value,
+                                                   language: document.getElementById("demo-language").value});
+    const body = await r.json();
+    if (r.ok) location.href = body.chat_url;  // the customer's side; the console shows the desk's side
+    else document.getElementById("demo-error").textContent = body.detail;
+  };
   // Refresh for new chats, but not while the desk is typing a tracking number.
-  setInterval(() => { if (!document.getElementById("awb").value) location.reload(); }, 15000);
+  // Also not while a menu is open, so a demo choice is not reset.
+  setInterval(() => {
+    if (!document.getElementById("awb").value && document.activeElement.tagName !== "SELECT") location.reload();
+  }, 15000);
 </script>
 {% endblock %}

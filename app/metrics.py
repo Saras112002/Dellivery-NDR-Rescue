@@ -26,7 +26,7 @@ def _minutes(start, end) -> float:
 
 
 def _median(values: list[float]) -> float | None:
-    return round(median(values), 1) if values else None
+    return round(median(values), 2) if values else None  # 2 places, so seconds can be shown under a minute
 
 
 def compute_metrics(session: Session) -> dict:

@@ -88,6 +88,8 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
 | Web chat with date and slot buttons | Built | `app/chat.py` |
 | Reminder: one reminder, then the ops queue | Built | `app/jobs.py` |
 | Ops console: login, list and filters, conversation view, takeover, metrics | Built | `app/console.py` |
+| "Start a demo chat": pick a reason and a language, get a fresh sandbox test parcel and its customer chat | Built | `app/console.py` (`/console/api/demo`) |
+| Plain-English labels and timeline lines in the console (raw codes in tooltips, raw detail folded) | Built | `app/labels.py` |
 | Safety: STOP in 4 languages, abuse before STOP, no promises, no contradicting writes | Built | `app/rules.py`, `app/conversation.py` |
 | Evaluation on the 300 samples | 300/300 with Gemini 3.1 Flash Lite (stub baseline 61/300) | `scripts/replay_samples.py`, `docs/eval-results.md` |
 | Deploy | Live on Render with Neon Postgres; release check Part 1 run on the live link | `docs/deploy-render.md`, `docs/release-check.md` |
@@ -136,5 +138,6 @@ Every commit is small and explained in `docs/progress-log.md`.
 | Conversation rules | State machine, masking, templates, word lists | Chose: STOP opts out at once, abuse closes with no write, mask other numbers only in addresses, "never ordered" asks once | Designed the **hybrid "yes"** (word list first, model second, any new detail = change of mind); STOP must **always** write the opt-out, even after a final outcome (legal); the return check and read-back must be **one message** (2 turns, as in the samples) |
 | Evaluation | Replay script for the 300 samples | Read the stub baseline (61/300) and which cases need the model | Samples stay out of the repository (`data/`, ignored) |
 | Language model | OpenRouter adapter | — | — |
+| Console polish | Demo-chat button, plain-English labels, timeline sentences, seconds in metrics | Asked for each one; checked that the demo uses only our sandbox key and that events still hold no message text | — |
 | Documents | First drafts of discovery, architecture, this README | Reviewing on Saturday | — |
 | Still to do myself | | Native-speaker check of the Hindi and Tamil templates; the real-model evaluation run; the live checks | |

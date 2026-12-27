@@ -233,3 +233,69 @@ def test_start_chat_for_an_unknown_tracking_number(db, our_sandbox):
 
 def test_start_chat_needs_a_signed_in_user(db, our_sandbox):
     assert TestClient(app).post("/console/api/start", json={"awb": "DLVS1"}).status_code == 401
+
+
+# --- Start a demo chat: a new test failed delivery in our sandbox, no tracking number needed --------
+
+def test_demo_chat_creates_a_sandbox_failed_delivery_and_opens_the_customer_chat(db, our_sandbox):
+    asha = signed_in()
+    r = asha.post("/console/api/demo", json={"reason_code": "COD_NOT_READY", "language": "hi"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["chat_url"] == f"/chat/{body['conversation_id']}"
+    assert our_sandbox.keys_used == ["tms_our_key"]  # our own sandbox key, never a judge's
+    assert our_sandbox.ndrs[body["awb"]]["reason_code"] == "COD_NOT_READY"
+    with db() as s:
+        convo = s.get(Conversation, body["conversation_id"])
+        ship = s.get(Shipment, convo.shipment_id)
+        assert ship.awb == body["awb"] and convo.language == "hi"
+    chat = asha.get(body["chat_url"])
+    assert chat.status_code == 200
+    second = asha.post("/console/api/demo", json={"reason_code": "COD_NOT_READY", "language": "hi"}).json()
+    assert second["awb"] != body["awb"]  # each press is a fresh test parcel
+
+
+def test_demo_chat_refuses_unknown_choices(db, our_sandbox):
+    asha = signed_in()
+    assert asha.post("/console/api/demo", json={"reason_code": "NOPE", "language": "en"}).status_code == 422
+    assert asha.post("/console/api/demo", json={"reason_code": "COD_NOT_READY", "language": "fr"}).status_code == 422
+    assert our_sandbox.keys_used == []  # nothing was created
+
+
+def test_demo_chat_needs_a_signed_in_user(db, our_sandbox):
+    r = TestClient(app).post("/console/api/demo", json={"reason_code": "COD_NOT_READY", "language": "en"})
+    assert r.status_code == 401
+
+
+def test_list_offers_the_demo_form(db):
+    html = signed_in().get("/console").text
+    assert "Start demo chat" in html and '<option value="FUTURE_DELIVERY_REQUESTED">' in html
+
+
+# --- Plain-English labels, with the raw code in a tooltip -----------------------------------------
+
+def test_list_shows_plain_labels_with_the_code_in_a_tooltip(db):
+    add_conversation(db, "AWB-L", status="resolved", outcome="address_update", language="ta")
+    html = signed_in().get("/console").text
+    assert 'title="CUSTOMER_NOT_REACHABLE">Customer not reachable<' in html
+    assert 'title="address_update">Address updated<' in html
+    assert ">Resolved<" in html and ">Tamil<" in html
+
+
+def test_view_shows_plain_timeline_lines_with_raw_detail_folded_away(db):
+    convo_id = add_conversation(db, "AWB-T")
+    with db() as s:
+        from app.models import Event
+        convo = s.get(Conversation, convo_id)
+        s.add(Event(shipment_id=convo.shipment_id, conversation_id=convo_id, type="tms_write_ok",
+                    detail={"intent": "reattempt", "confirmed_by": "reply", "tries": 2}))
+        s.commit()
+    html = signed_in().get(f"/console/conversations/{convo_id}").text
+    assert "Courier&#39;s system confirmed: re-attempt booked (tries: 2" in html
+    assert "<details>" in html and "tms_write_ok" in html  # the raw form is still there, folded
+
+
+def test_resolved_chat_that_can_still_take_a_reattempt_says_so(db):
+    convo_id = add_conversation(db, "AWB-R", status="resolved", outcome="address_update", state="understanding")
+    html = signed_in().get(f"/console/conversations/{convo_id}").text
+    assert "Resolved (re-attempt possible)" in html

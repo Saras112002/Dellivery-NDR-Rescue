@@ -17,3 +17,4 @@ def test_home_page_returns_200_with_the_main_links():
     assert "Dellivery NDR Rescue" in page
     assert 'href="/console/login"' in page and "/chat/" in page
     assert "POST /api/eval/conversations" in page
+    assert "Start a demo chat" in page

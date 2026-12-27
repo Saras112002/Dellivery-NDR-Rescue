@@ -19,6 +19,7 @@ from app.config import settings
 from app.conversation import ConversationBrain
 from app.crypto import fingerprint
 from app.deps import get_brain, get_session
+from app import labels
 from app.metrics import compute_metrics
 from app.poller import start_chat
 from app.shipments import save_shipment
@@ -41,6 +42,15 @@ def ist(moment: datetime | None) -> str:
 
 
 templates.env.filters["ist"] = ist
+# Plain-English names for the raw codes (app/labels.py); the pages keep the code in a tooltip.
+templates.env.filters["reason_label"] = lambda code: labels.label(labels.REASONS, code)
+templates.env.filters["status_label"] = lambda code: labels.label(labels.STATUSES, code)
+templates.env.filters["outcome_label"] = lambda code: labels.label(labels.OUTCOMES, code)
+templates.env.filters["language_label"] = lambda code: labels.label(labels.LANGUAGES, code)
+templates.env.filters["ops_reason_label"] = lambda code: labels.label(labels.OPS_REASONS, code)
+templates.env.filters["duration"] = labels.duration
+templates.env.globals["stage_label"] = labels.stage_label
+templates.env.globals["describe_event"] = labels.describe_event
 
 
 class Login(BaseModel):
@@ -54,6 +64,11 @@ class Reply(BaseModel):
 
 class StartChat(BaseModel):
     awb: str
+
+
+class DemoChat(BaseModel):
+    reason_code: str
+    language: str
 
 
 def page_user(request: Request) -> str | None:
@@ -110,7 +125,8 @@ def conversation_list(request: Request, status: str = "", reason: str = "", bran
                "brand": choices(Shipment.brand), "language": choices(Conversation.language)}
     chosen = {"status": status, "reason": reason, "brand": brand, "language": language}
     return templates.TemplateResponse(request, "console_list.html", {
-        "user": user, "rows": rows, "options": options, "chosen": chosen, "limit": LIST_LIMIT})
+        "user": user, "rows": rows, "options": options, "chosen": chosen, "limit": LIST_LIMIT,
+        "reasons": labels.REASONS, "languages": labels.LANGUAGES})
 
 
 # --- One conversation: details, messages, timeline, takeover --------------------------------------
@@ -214,3 +230,24 @@ def start_chat_for_awb(body: StartChat, user: str = Depends(desk_user),
         return {"conversation_id": open_chat.id, "existing": True}
     convo = start_chat(session, brain, ship, f"console:{user}")
     return {"conversation_id": convo.id, "existing": False}
+
+
+@router.post("/api/demo")
+def start_demo_chat(body: DemoChat, user: str = Depends(desk_user),
+                    brain: ConversationBrain = Depends(get_brain)):
+    """Try the agent without a tracking number: create a test failed delivery in OUR sandbox
+    (POST /v1/sandbox/ndr, with TMS_API_KEY, never a judge's key), save it, start the chat and
+    hand back the customer chat link. Saving it first means the poller sees it as known and
+    does not start a second chat for it."""
+    if body.reason_code not in labels.REASONS:
+        raise HTTPException(status_code=422, detail="Unknown failure reason")
+    if body.language not in labels.LANGUAGES:
+        raise HTTPException(status_code=422, detail="Unknown language")
+    session, api_key = brain.db, settings.tms_api_key.get_secret_value()
+    try:
+        ndr = brain.tms.create_sandbox_ndr(api_key, body.reason_code, body.language, customer_name="Demo Customer")
+    except (TmsError, TmsUnavailable):
+        raise HTTPException(status_code=502, detail="Could not reach the courier's system; try again")
+    ship = save_shipment(session, api_key, ndr)
+    convo = start_chat(session, brain, ship, f"demo:{user}")
+    return {"conversation_id": convo.id, "awb": ship.awb, "chat_url": f"/chat/{convo.id}"}

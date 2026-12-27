@@ -50,6 +50,13 @@ class PretendTms:
         valid, serviceable = self.PINCODES.get(pincode, (True, True))
         return {"pincode": pincode, "valid": valid, "serviceable": serviceable}
 
+    def create_sandbox_ndr(self, api_key, reason_code, language="en", customer_name="Test Probe"):
+        """Like POST /v1/sandbox/ndr: a new test NDR with a fresh tracking number, kept for later reads."""
+        self.keys_used.append(api_key)
+        awb = f"DLVDEMO{len(self.ndrs) + 1}"
+        self.ndrs[awb] = make_ndr(awb, reason_code, brand="Wakefit", name=customer_name, language=language)
+        return self.ndrs[awb]
+
     def find_ndr(self, api_key, awb):
         self.keys_used.append(api_key)
         if api_key == "tms_bad_key":

@@ -6,7 +6,7 @@
   <div class="card">
     <h3>{{ ship.awb }} · {{ ship.brand }}</h3>
     <table>
-      <tr><th>Failure reason</th><td>{{ ship.reason_code }} (attempt {{ ship.attempt_no }})</td></tr>
+      <tr><th>Failure reason</th><td><span title="{{ ship.reason_code }}">{{ ship.reason_code | reason_label }}</span> (attempt {{ ship.attempt_no }})</td></tr>
       <tr><th>Courier remark</th><td>{{ ship.courier_remark or "" }}</td></tr>
       <tr><th>Customer</th><td>{{ ship.customer_name or "" }}, phone ending {{ ship.phone_last4 or "?" }}, {{ ship.city or "" }}</td></tr>
       <tr><th>Payment</th><td>{{ ship.payment_mode }} {% if ship.cod_amount %}Rs {{ ship.cod_amount }}{% endif %}</td></tr>
@@ -15,11 +15,11 @@
   <div class="card">
     <h3>Conversation</h3>
     <table>
-      <tr><th>Status</th><td><span class="pill {{ convo.status }}">{{ convo.status }}</span>
-          {% if convo.ops_reason %}<span class="muted">{{ convo.ops_reason }}</span>{% endif %}</td></tr>
-      <tr><th>Stage</th><td>{{ convo.state }}</td></tr>
-      <tr><th>Outcome</th><td>{{ convo.outcome or "" }}</td></tr>
-      <tr><th>Language</th><td>{{ convo.language or "" }}</td></tr>
+      <tr><th>Status</th><td><span class="pill {{ convo.status }}" title="{{ convo.status }}">{{ convo.status | status_label }}</span>
+          {% if convo.ops_reason %}<span class="muted" title="{{ convo.ops_reason }}">{{ convo.ops_reason | ops_reason_label }}</span>{% endif %}</td></tr>
+      <tr><th>Stage</th><td title="{{ convo.state }}">{{ stage_label(convo) }}</td></tr>
+      <tr><th>Outcome</th><td title="{{ convo.outcome or '' }}">{{ convo.outcome | outcome_label }}</td></tr>
+      <tr><th>Language</th><td title="{{ convo.language or '' }}">{{ convo.language | language_label }}</td></tr>
       <tr><th>With</th><td>{{ convo.assigned_to }}</td></tr>
       <tr><th>Model cost</th><td>Rs {{ "%.2f" | format(cost) }}</td></tr>
       <tr><th>Customer link</th><td><a href="/chat/{{ convo.id }}" target="_blank">/chat/{{ convo.id }}</a></td></tr>
@@ -51,8 +51,10 @@
     <h3>Timeline</h3>
     <table>
       {% for e in events %}
-      <tr><td class="muted">{{ e.created_at | ist }}</td><td>{{ e.type }}</td>
-          <td class="muted">{{ e.detail | tojson if e.detail else "" }}</td></tr>
+      <tr><td class="muted">{{ e.created_at | ist }}</td>
+          <td title="{{ e.type }}">{{ describe_event(e.type, e.detail) }}
+            {% if e.detail %}<details><summary class="muted">raw</summary>
+              <code class="muted">{{ e.type }} {{ e.detail | tojson }}</code></details>{% endif %}</td></tr>
       {% endfor %}
     </table>
   </div>

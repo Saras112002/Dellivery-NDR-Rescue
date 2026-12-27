@@ -245,3 +245,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Undeliverable pincode (decision G7 changed): the bot asks again once, and only a second undeliverable pincode goes to the desk.
 4. The masking tests now use the made-up number 9000000000 instead of a real-looking one.
 5. Tests: one for each scope, two for the pincode retry; 316 pass.
+
+**Console polish: demo chat, plain labels, readable timeline (27 Dec)**
+1. "Start a demo chat" on the console (linked from the home page): pick a failure reason and a language, and it creates a test failed delivery in our own sandbox, starts the chat and opens the customer chat page, so nobody needs a tracking number.
+2. The console shows plain names for failure reasons, statuses, outcomes, stages and languages; the raw code is in a tooltip (hover).
+3. Each timeline step is one plain-English sentence; the raw detail is still there, folded under "raw".
+4. Metrics show seconds when a median is under a minute; a resolved chat that can still take a re-attempt shows "Resolved (re-attempt possible)" instead of "understanding".
+5. Tests: demo chat (creates, refuses unknown choices, needs sign-in), labels, timeline lines, stage; 328 pass.
