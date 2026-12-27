@@ -46,15 +46,23 @@ def _buttons(brain: ConversationBrain, convo: Conversation) -> list[dict]:
         return []
     lang = convo.language
     if convo.state == "confirming":
-        return [{"label": {"hi": "हाँ", "ta": "ஆம்"}.get(lang, "Yes"), "text": "yes"}]
+        # The chip sends its own label ("हाँ", "ஆம்" or "Yes"); all three are in rules.YES_PHRASES.
+        label = {"hi": "हाँ", "ta": "ஆம்"}.get(lang, "Yes")
+        return [{"label": label, "text": label}]
     today = today_ist(brain.now())
     days = [{"label": replies.format_date(day, lang), "text": replies.format_date(day, lang),
              "choice": {"day_offset": (day - today).days}} for day in allowed_reattempt_dates(brain.now())]
     # Once the customer has picked today, show only today's slots that have not started (D12).
-    picked = (convo.pending or {}).get("day_offset")
+    pending = convo.pending or {}
+    picked = pending.get("day_offset")
     shown = open_slots(today + timedelta(days=picked), brain.now()) if picked is not None else SLOTS
     slots = [{"label": replies.slot_name(slot, lang), "text": replies.slot_name(slot, lang),
               "choice": {"slot": slot}} for slot in shown]
+    # Only the chips for the question being asked: a day is chosen -> slots; a slot is chosen -> days.
+    if picked is not None and not pending.get("slot"):
+        return slots
+    if pending.get("slot") and picked is None:
+        return days
     return days + slots
 
 

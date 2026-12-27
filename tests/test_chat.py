@@ -125,3 +125,38 @@ def test_state_gives_a_time_for_every_message_in_indian_time(setup):
     state = client.get(f"/api/chat/{convo_id}").json()
     assert len(state["times"]) == len(state["messages"])
     assert all(len(t) == 5 and t[2] == ":" for t in state["times"])  # "HH:MM"
+
+
+def chip_labels(client, convo_id):
+    return [b["label"] for b in client.get(f"/api/chat/{convo_id}").json()["buttons"]]
+
+
+def test_after_picking_a_day_only_slot_chips_are_shown(setup):
+    client, convo_id, *_ = setup
+    buttons = client.get(f"/api/chat/{convo_id}").json()["buttons"]
+    press(client, convo_id, buttons[1])  # Fri 25 Dec
+    assert chip_labels(client, convo_id) == ["morning", "afternoon", "evening"]
+
+
+def test_after_picking_a_slot_only_day_chips_are_shown(setup):
+    client, convo_id, *_ = setup
+    buttons = client.get(f"/api/chat/{convo_id}").json()["buttons"]
+    press(client, convo_id, buttons[5])  # evening
+    assert chip_labels(client, convo_id) == ["Thu 24 Dec", "Fri 25 Dec", "Sat 26 Dec"]
+
+
+@pytest.mark.parametrize("language, yes", [("hi", "हाँ"), ("ta", "ஆம்"), ("en", "Yes")])
+def test_the_yes_chip_sends_its_own_label_and_it_books(setup, language, yes):
+    client, convo_id, tms, llm, Session = setup
+    with Session() as s:
+        s.get(Conversation, convo_id).language = language
+        s.commit()
+    buttons = client.get(f"/api/chat/{convo_id}").json()["buttons"]
+    press(client, convo_id, buttons[1])  # Fri 25 Dec
+    press(client, convo_id, client.get(f"/api/chat/{convo_id}").json()["buttons"][-1])  # evening
+    chip = client.get(f"/api/chat/{convo_id}").json()["buttons"]
+    assert chip == [{"label": yes, "text": yes}]
+    press(client, convo_id, chip[0])
+    assert tms.writes == [("reattempt", "AWB1", "2026-12-25", "evening")] and llm.calls == []
+    messages = client.get(f"/api/chat/{convo_id}").json()["messages"]
+    assert [m["text"] for m in messages if m["sender"] == "customer"][-1] == yes

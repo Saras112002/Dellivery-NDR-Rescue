@@ -273,3 +273,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Conversation view: two columns on desktop, one on phones; messages as chat bubbles; the timeline as a vertical line with dots.
 4. Customer chat: back arrow, "Dellivery · usually replies instantly", dotted beige wallpaper, green customer bubbles with blue ticks, chips in a sideways-scrolling row, a round send button; line height 1.45 so Hindi and Tamil script never clip.
 5. Home: soft green hero, the language strip, three feature cards. No behaviour changes; checked with screenshots on a throwaway local database; 332 tests pass.
+
+**Chat chips fixed (27 Dec)**
+1. Found live: after the customer picked a day, the slot chips were scrolled off to the right behind the day chips.
+2. Now only the chips for the current question show: slots once a day is chosen, days once a slot is chosen, only Yes during the read-back.
+3. The chips wrap onto more lines instead of one sideways-scrolling row.
+4. The Yes chip sends its own label ("हाँ", "ஆம்" or "Yes"), so the customer sees their own language in the chat; all three are already plain-yes words.
+5. Tests: chips per question, and the Yes chip books a re-attempt in Hindi, Tamil and English with no model call; they fail without the fix. 337 pass.

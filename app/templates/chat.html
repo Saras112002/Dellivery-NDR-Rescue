@@ -47,11 +47,9 @@
   .typing span:nth-child(2) { animation-delay: .15s; } .typing span:nth-child(3) { animation-delay: .3s; }
   @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: 1; } }
 
-  /* Quick replies and the input stay at the bottom; the chips scroll sideways. */
+  /* Quick replies and the input stay at the bottom; the chips wrap onto more lines when needed. */
   #bottom { position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
-  #buttons { display: flex; flex-wrap: nowrap; gap: 8px; padding: 6px 12px 4px; overflow-x: auto;
-             scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  #buttons::-webkit-scrollbar { display: none; }
+  #buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 12px 4px; }
   #buttons:empty { display: none; }
   #buttons button { flex: 0 0 auto; min-height: 40px; border: 1.5px solid var(--brand); background: #fff;
                     color: var(--brand); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 15px;
