@@ -58,7 +58,7 @@ Never commit `.env`. Deploying: [docs/deploy-render.md](docs/deploy-render.md) l
 venv\Scripts\python -m pytest -q
 ```
 
-290 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
+337 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
 "too many requests", and a stateful pretend TMS that records every write.
 
 ## Judges' endpoints
@@ -92,7 +92,7 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
 | Plain-English labels and timeline lines in the console (raw codes in tooltips, raw detail folded) | Built | `app/labels.py` |
 | Safety: STOP in 4 languages, abuse before STOP, no promises, no contradicting writes | Built | `app/rules.py`, `app/conversation.py` |
 | Evaluation on the 300 samples | 300/300 with Gemini 3.1 Flash Lite (stub baseline 61/300) | `scripts/replay_samples.py`, `docs/eval-results.md` |
-| Deploy | Live on Render with Neon Postgres; release check Part 1 run on the live link | `docs/deploy-render.md`, `docs/release-check.md` |
+| Deploy | Live on Render with Neon Postgres; release checks Part 1 and Part 2 run on the live link | `docs/deploy-render.md`, `docs/release-check.md` |
 | Not built | WhatsApp or Telegram, per-brand settings, voice | |
 
 ## Known limitations
@@ -109,6 +109,16 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
   never booked twice. But if the customer stays silent, the reminder job ends the chat as "no reply" in
   the ops queue, even if the write reached the courier's system. Rare (only during a restart, such as a
   deploy); the courier's timeline shows the truth. Release check finding F4.
+- **"Yesterday" is not refused.** "send it yesterday" is read as the next valid day and the bot asks
+  for the slot, instead of saying yesterday is not possible. Nothing is booked without a read-back and a
+  yes, so the customer sees the real date first. Release check finding F7.
+- **Two "yes" messages at the same moment send the chat to the desk.** The parcel is booked once; the
+  second "yes" is treated as a new request after a final outcome, so the desk is told. Confusing for the
+  desk, but never a wrong or double write. Finding F8.
+- **One test assumes the judges' endpoints are off.** With a `.env` copied from `.env.example`
+  (which turns them on), `test_replay_separates_code_decisions_from_model_needs` fails; CI has no
+  `.env` and passes. Sign-in also needs `KEY_ENCRYPTION_SECRET` filled in, or it answers with a server
+  error. Findings F10 and F11.
 - **Slot hours are assumed:** morning from 9:00, afternoon from 13:00, evening from 17:00 India time. A
   slot that has started is not offered for today (decision D12). To confirm with the client.
 

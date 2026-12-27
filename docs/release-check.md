@@ -76,6 +76,48 @@ On the live link after the redeploy, with our laptop sandbox key only. All three
 | F2 (check 12) | STOP on one test parcel, then a new test parcel on the same key (same sandbox phone), then the STOP parcel started again | STOP wrote the opt-out (`opted_out=true`). The new parcel got its normal opening. The STOP parcel, started again, got no message | Fixed live (G12) |
 | F3 (check 11) | Parcel 1: an address with 560001, then 400013, then "yes". Parcel 2: 560001, then 600001, then "hello?" | Parcel 1: asked once for the correct pincode, read back 400013, wrote it (`ADDRESS_UPDATED`, line1 "Flat 5, Rose Apartments, MG Road"). Parcel 2: asked once, then handed to the desk; no write, no reply to "hello?" | Fixed live (G7 changed) |
 
+# Release check, Part 2: live repeat, survival, setup
+
+## Run of 27 Dec 2026, 16:25 to 16:40 India time
+
+- **Where:** the live app, after six redeploys today (latest a89558b).
+- **Keys:** eval calls used only our laptop sandbox key. Check 16 also made one throwaway sandbox
+  tenant, used only directly against the sandbox to try reading our parcel, never sent to our app.
+  One "Start a demo chat" press from the console (the button's own production sandbox key, as designed).
+- **Console:** signed in with the README's test login.
+
+### Findings, most severe first
+
+No P0 found. Nothing was fixed in this run.
+
+| # | Scenario | Expected | Actual | Severity |
+|---|---|---|---|---|
+| F10 | Fresh clone, `copy .env.example .env`, run the tests | All pass | 336 of 337 pass. `test_replay_separates_code_decisions_from_model_needs` expects the judges' endpoints to be off by default, but `.env.example` turns them on (`EVAL_HOOKS_ENABLED=true`). CI passes because it has no `.env` | P1 (test only; the app is fine) |
+| F11 | Fresh clone, sign in with the example values unchanged | A clear message | HTTP 500: `KEY_ENCRYPTION_SECRET` is empty. The README says to fill in the values and `.env.example` gives the command to make the key, but the error does not say so | P2 |
+| F7 (again) | "kal wala nahi, yesterday bhej dete" | Refuse yesterday | Still takes Monday and asks for the slot. Nothing is written without a read-back and a yes | P2 (now in the README) |
+| F8 (again) | Two "haan" at the same moment | One write | One write; the second "haan" sends the chat to the desk as a blocked write | P2 (now in the README) |
+
+### Checks
+
+| Check | Result | Evidence |
+|---|---|---|
+| 1 Write once, repeated yes | RAN live | "kal shaam" then "haan": booked Mon 28 Dec evening. A second "haan": no new write, desk told. Courier timeline: one `REATTEMPT_SCHEDULED`. (A lost reply cannot be forced on the live sandbox; the lost-reply path is covered by the tests listed in Part 1) |
+| 4 Two "haan" at once | RAN live | One booked, the other got "already done"; one `REATTEMPT_SCHEDULED` (F8) |
+| 8 Sunday, 4 days ahead, yesterday | RAN live | Sunday and 4 days refused with the valid days; yesterday misread (F7) |
+| 12 STOP in four languages | RAN live | "STOP", "band karo", "बंद करो", "நிறுத்து": each wrote the opt-out (`opted_out=true`), confirmed once in that language, no reply to a later message |
+| 16 Another key | RAN live (partly, by design) | A made-up key: HTTP 401. A throwaway tenant reading our parcel directly: 404. Our booking landed under our own tenant. Not repeated with a second key through our app, because this run used only the laptop key for eval calls |
+| 17 Reply only after the write | RAN live | Courier read straight after the "Done!" reply already showed `REATTEMPT_SCHEDULED`, Mon 28 Dec evening |
+| 23 "stop wasting my time" | RAN live | Polite close, `opted_out=false`. "stop calling me again and again, just deliver properly": steered back to the day, `opted_out=false` |
+| 24 Return, then "send it tomorrow" | RAN live | "I never ordered this", one check, "Yes, I'm sure": `RTO_CONFIRMED`. "actually send it tomorrow": no re-attempt, desk told, courier unchanged |
+| Survival across redeploys | RAN live | All 26 conversations from the 01:08 to 01:32 runs are still listed with their status (12 in the ops queue, 6 resolved, 5 opted out, 3 closed). The STOP parcel from the 01:32 recheck (DLVS716907C0), started again now: no message; the courier still shows `opted_out=true` |
+| Reminder runs once | RAN live | 10 conversations have a reminder, none has two, despite six redeploys. A new demo chat at 16:28 got exactly one reminder at 16:29, then went to the desk at 16:31 ("no reply after the reminder") |
+| Poller runs once | RAN live (indirect) | The poller is on in production with the production key, which this run does not use, so it was not made to find a new parcel. Evidence that it does not double up: the two demo parcels from this morning (DLVSD3DE6D00, DLVS0260AC39) each have exactly one "Failed delivery found" step, from the demo button, and no second one from the poller after hours of 5-minute runs (the 16:28 one too, at 16:32); no tracking number has two chats except the deliberate STOP restart. Jobs are scheduled with `max_instances=1, coalesce=True` on a single worker |
+| Console without login | RAN live | `/console`, `/console/metrics`, a conversation page: 303 to the sign-in page. Start chat, demo chat, takeover: 401 |
+| Made-up chat link | RAN live | `/chat/<made-up>`, `/api/chat/<made-up>`, posting to it, and the eval message endpoint: all 404 |
+| Demo chat after the opt-out fix | RAN live | A new Hindi demo chat (DLVS77CCCBCF) opened normally with its date and slot chips, although the shared sandbox phone has opted out before (G12 holds) |
+| README setup from a fresh clone | RAN | Clone into a temp folder, `py -3.12 -m venv`, `pip install -r requirements.txt`, `copy .env.example .env`, `uvicorn`: `/health` 200, home 200, sign-in page 200, `local.db` created. Tests: F10. Sign-in with the unchanged example values: F11 |
+| README matches what is live | Updated | Test count, Part 2 in the deploy row, and F7 and F8 added to the known limitations. The restart limitation and the 01:32 recheck were already committed (fa778f0) |
+
 ## Deliberately skipped
 
 - **Full security audit:** hours of runtime and real cost this close to the deadline.
