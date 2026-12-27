@@ -66,6 +66,16 @@ marked RAN (with output), READ (from code only), NOT VERIFIED or NOT BUILT.
 | 26 Hindi or Tamil script while preferred_language differs | RAN live | Tamil reply to an English parcel, Hindi to a Tamil parcel |
 | 27 300 sample conversations | RAN | 300/300 with Gemini 3.1 Flash Lite (`docs/eval-results.md`) |
 
+## Recheck of the three P0 fixes, 27 Dec 2026, 01:32 India time
+
+On the live link after the redeploy, with our laptop sandbox key only. All three fixes held.
+
+| Finding | What we sent | Result | Verdict |
+|---|---|---|---|
+| F1 (check 18) | An empty message, a message of only spaces, then a 21,000-character message | Both empty ones: HTTP 422 "Empty message". The long one: "Which day suits you?". Courier timeline still only `DELIVERY_FAILED` | Fixed live |
+| F2 (check 12) | STOP on one test parcel, then a new test parcel on the same key (same sandbox phone), then the STOP parcel started again | STOP wrote the opt-out (`opted_out=true`). The new parcel got its normal opening. The STOP parcel, started again, got no message | Fixed live (G12) |
+| F3 (check 11) | Parcel 1: an address with 560001, then 400013, then "yes". Parcel 2: 560001, then 600001, then "hello?" | Parcel 1: asked once for the correct pincode, read back 400013, wrote it (`ADDRESS_UPDATED`, line1 "Flat 5, Rose Apartments, MG Road"). Parcel 2: asked once, then handed to the desk; no write, no reply to "hello?" | Fixed live (G7 changed) |
+
 ## Deliberately skipped
 
 - **Full security audit:** hours of runtime and real cost this close to the deadline.

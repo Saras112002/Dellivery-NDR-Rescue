@@ -103,6 +103,12 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
   most 25 seconds. If none frees up, nothing is written, the customer is told the team will confirm,
   and the chat goes to the ops queue. Waiting longer would risk the caller's request timing out first,
   and guessing would risk a double booking. Seen once in our own testing on 26 Dec.
+- **A restart in the middle of a write can mislabel the chat.** Nothing is saved until the bot replies,
+  so if the app restarts between the customer's "yes" and the reply, that "yes" is lost and the chat goes
+  back to waiting for a confirmation. A repeated "yes" reuses the same idempotency key, so the parcel is
+  never booked twice. But if the customer stays silent, the reminder job ends the chat as "no reply" in
+  the ops queue, even if the write reached the courier's system. Rare (only during a restart, such as a
+  deploy); the courier's timeline shows the truth. Release check finding F4.
 - **Slot hours are assumed:** morning from 9:00, afternoon from 13:00, evening from 17:00 India time. A
   slot that has started is not offered for today (decision D12). To confirm with the client.
 
