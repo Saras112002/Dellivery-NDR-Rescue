@@ -31,13 +31,16 @@ def _ndr_seen(session: Session, ship: Shipment, source: str, conversation_id: st
                       detail={"source": source, "reason_code": ship.reason_code, "attempt_no": ship.attempt_no}))
 
 
-def start_chat(session: Session, brain: ConversationBrain, ship: Shipment, source: str) -> Conversation:
-    """A new conversation for a saved shipment, with its opening message (or none if opted out)."""
+def start_chat(session: Session, brain: ConversationBrain, ship: Shipment, source: str,
+               opt_out_scope: str = "phone") -> Conversation:
+    """A new conversation for a saved shipment, with its opening message (or none if opted out).
+    opt_out_scope: "phone" for real customers the poller finds; "parcel" for sandbox test parcels
+    started from the console or the demo button, which all share one phone (decision G12)."""
     convo = Conversation(shipment_id=ship.id)  # no stored key: it uses TMS_API_KEY (our own sandbox)
     session.add(convo)
     session.flush()
     _ndr_seen(session, ship, source, convo.id)
-    brain.start(convo)  # saves everything
+    brain.start(convo, opt_out_scope=opt_out_scope)  # saves everything
     return convo
 
 

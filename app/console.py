@@ -228,7 +228,7 @@ def start_chat_for_awb(body: StartChat, user: str = Depends(desk_user),
                  .filter(Conversation.status.in_(("active", "ops_queue"))).first())
     if open_chat:
         return {"conversation_id": open_chat.id, "existing": True}
-    convo = start_chat(session, brain, ship, f"console:{user}")
+    convo = start_chat(session, brain, ship, f"console:{user}", opt_out_scope="parcel")  # G12
     return {"conversation_id": convo.id, "existing": False}
 
 
@@ -249,5 +249,5 @@ def start_demo_chat(body: DemoChat, user: str = Depends(desk_user),
     except (TmsError, TmsUnavailable):
         raise HTTPException(status_code=502, detail="Could not reach the courier's system; try again")
     ship = save_shipment(session, api_key, ndr)
-    convo = start_chat(session, brain, ship, f"demo:{user}")
+    convo = start_chat(session, brain, ship, f"demo:{user}", opt_out_scope="parcel")  # G12
     return {"conversation_id": convo.id, "awb": ship.awb, "chat_url": f"/chat/{convo.id}"}

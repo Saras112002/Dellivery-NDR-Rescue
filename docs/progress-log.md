@@ -252,3 +252,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. Each timeline step is one plain-English sentence; the raw detail is still there, folded under "raw".
 4. Metrics show seconds when a median is under a minute; a resolved chat that can still take a re-attempt shows "Resolved (re-attempt possible)" instead of "understanding".
 5. Tests: demo chat (creates, refuses unknown choices, needs sign-in), labels, timeline lines, stage; 328 pass.
+
+**Fix: demo chats went straight to "Opted out" (27 Dec)**
+1. Found live: every new demo chat was marked "Opted out" with no opening message.
+2. Cause: the sandbox gives every test parcel the same phone, and a STOP during the release check had stored an opt-out for that phone; console and demo chats still checked opt-out per phone.
+3. Fix: chats started from the console ("Start a chat" and "Start a demo chat") now check opt-out per parcel, like the judges' endpoint (decision G12 extended).
+4. Real customers found by the poller still check per phone, so one STOP covers all their parcels.
+5. Test: STOP on one demo chat, then a new demo chat still gets its opening message; it fails without the fix. 329 pass.

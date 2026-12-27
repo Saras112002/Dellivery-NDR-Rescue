@@ -299,3 +299,20 @@ def test_resolved_chat_that_can_still_take_a_reattempt_says_so(db):
     convo_id = add_conversation(db, "AWB-R", status="resolved", outcome="address_update", state="understanding")
     html = signed_in().get(f"/console/conversations/{convo_id}").text
     assert "Resolved (re-attempt possible)" in html
+
+
+def test_stop_on_one_demo_chat_does_not_silence_the_next_demo_chat(db, our_sandbox):
+    """Every sandbox test parcel has the same phone, so console and demo chats check opt-out per parcel
+    (decision G12). Found live: after one STOP, every new demo chat went straight to "Opted out"."""
+    asha = signed_in()
+    first = asha.post("/console/api/demo", json={"reason_code": "COD_NOT_READY", "language": "en"}).json()
+    stop = asha.post(f"/api/chat/{first['conversation_id']}/messages", json={"text": "STOP"})
+    assert stop.status_code == 200
+    second = asha.post("/console/api/demo", json={"reason_code": "COD_NOT_READY", "language": "en"}).json()
+    with db() as s:
+        from app.models import Message, OptOut
+        assert s.get(Conversation, first["conversation_id"]).status == "opted_out"
+        assert s.query(OptOut).count() == 1  # the per-phone record is still kept, for real customers
+        convo = s.get(Conversation, second["conversation_id"])
+        assert convo.status == "active"
+        assert s.query(Message).filter_by(conversation_id=convo.id, sender="bot").count() == 1  # its opening
