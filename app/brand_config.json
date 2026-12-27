@@ -1,0 +1,11 @@
+{
+  "_about": "Per-brand rules (decision G13). 'default' applies to every brand; a brand entry overrides only the keys it names. Only 'prepaid' can be turned off for now, because the other actions are offered in the opening messages. Slots must be a subset of morning, afternoon, evening and must include evening.",
+  "default": {
+    "actions": ["reattempt", "address_update", "prepaid", "rto"],
+    "slots": ["morning", "afternoon", "evening"]
+  },
+  "brands": {
+    "Lenskart Lite": {"actions": ["reattempt", "address_update", "rto"]},
+    "Pepperfry": {"slots": ["afternoon", "evening"]}
+  }
+}

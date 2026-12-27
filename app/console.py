@@ -19,7 +19,7 @@ from app.config import settings
 from app.conversation import ConversationBrain
 from app.crypto import fingerprint
 from app.deps import get_brain, get_session
-from app import labels
+from app import brands, labels
 from app.metrics import compute_metrics
 from app.poller import start_chat
 from app.shipments import save_shipment
@@ -51,6 +51,7 @@ templates.env.filters["ops_reason_label"] = lambda code: labels.label(labels.OPS
 templates.env.filters["duration"] = labels.duration
 templates.env.globals["stage_label"] = labels.stage_label
 templates.env.globals["describe_event"] = labels.describe_event
+templates.env.globals["action_names"] = labels.ACTIONS
 
 
 class Login(BaseModel):
@@ -158,7 +159,8 @@ def conversation_view(conversation_id: str, request: Request, session: Session =
     events = session.query(Event).filter_by(shipment_id=ship.id).order_by(Event.id).all()
     cost = sum(u.cost_inr for u in session.query(LlmUsage).filter_by(conversation_id=convo.id))
     return templates.TemplateResponse(request, "console_conversation.html", {
-        "user": user, "convo": convo, "ship": ship, "messages": messages, "events": events, "cost": cost})
+        "user": user, "convo": convo, "ship": ship, "messages": messages, "events": events, "cost": cost,
+        "brand_rules": brands.rules_for(ship.brand), "brand_custom": ship.brand in brands.BRANDS})
 
 
 @router.post("/api/conversations/{conversation_id}/takeover")

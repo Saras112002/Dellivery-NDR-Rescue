@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from app import replies
+from app import brands, replies
 from app.conversation import ConversationBrain
 from app.deps import get_brain
 from app.llm import SLOTS
@@ -56,6 +56,8 @@ def _buttons(brain: ConversationBrain, convo: Conversation) -> list[dict]:
     pending = convo.pending or {}
     picked = pending.get("day_offset")
     shown = open_slots(today + timedelta(days=picked), brain.now()) if picked is not None else SLOTS
+    brand_slots = brands.rules_for(brain.db.get(Shipment, convo.shipment_id).brand).slots
+    shown = [slot for slot in shown if slot in brand_slots]  # only the brand's slots (G13)
     slots = [{"label": replies.slot_name(slot, lang), "text": replies.slot_name(slot, lang),
               "choice": {"slot": slot}} for slot in shown]
     # Only the chips for the question being asked: a day is chosen -> slots; a slot is chosen -> days.

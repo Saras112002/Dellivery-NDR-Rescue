@@ -160,3 +160,12 @@ def test_the_yes_chip_sends_its_own_label_and_it_books(setup, language, yes):
     assert tms.writes == [("reattempt", "AWB1", "2026-12-25", "evening")] and llm.calls == []
     messages = client.get(f"/api/chat/{convo_id}").json()["messages"]
     assert [m["text"] for m in messages if m["sender"] == "customer"][-1] == yes
+
+
+def test_pepperfry_chat_hides_the_morning_chip(setup):
+    client, convo_id, _, _, Session = setup
+    with Session() as s:
+        s.get(Shipment, s.get(Conversation, convo_id).shipment_id).brand = "Pepperfry"
+        s.commit()
+    labels = [b["label"] for b in client.get(f"/api/chat/{convo_id}").json()["buttons"]]
+    assert labels == ["Thu 24 Dec", "Fri 25 Dec", "Sat 26 Dec", "afternoon", "evening"]

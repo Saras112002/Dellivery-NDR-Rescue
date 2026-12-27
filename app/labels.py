@@ -39,6 +39,9 @@ STAGES = {
     "closed": "Closed",
 }
 
+ACTIONS = {"reattempt": "Re-attempt", "address_update": "Address change", "prepaid": "Switch to prepaid",
+           "rto": "Return to brand"}
+
 LANGUAGES = {"en": "English", "hinglish": "Hinglish", "hi": "Hindi", "ta": "Tamil"}
 
 OPS_REASONS = {
@@ -93,7 +96,9 @@ def describe_event(type_: str, detail: dict | None) -> str:
         "readback_confirmed": f"Customer confirmed: {_write_name(d)}",
         "rto_check_and_readback": "Customer says they never ordered it: asked once to be sure",
         "date_rejected": f"Asked date refused ({d.get('reason', '?').replace('_', ' ')}); valid dates offered",
-        "slot_rejected": f"The {d.get('slot', '?')} slot has already started today; other slots offered",
+        "slot_rejected": (f"The {d.get('slot', '?')} slot is not offered for this brand; its slots offered"
+                          if d.get("reason") == "brand_rule" else
+                          f"The {d.get('slot', '?')} slot has already started today; other slots offered"),
         "pincode_rejected": f"Pincode refused ({d.get('reason', '?').replace('_', ' ')}); asked again",
         "pincode_check_failed": "Pincode check could not reach the courier's system",
         "pincode_ok": "Pincode checked: deliverable",
@@ -108,6 +113,8 @@ def describe_event(type_: str, detail: dict | None) -> str:
         "reminder_sent": "Reminder sent (no reply yet)",
         "resumed_after_no_reply": "Customer replied after the reminder",
         "handed_to_ops": f"Handed to the desk: {label(OPS_REASONS, d.get('reason')) or 'needs a person'}",
+        "action_not_allowed": f"Asked for {label(ACTIONS, d.get('intent')).lower()}: not allowed for this brand; "
+                              "allowed options offered",
         "takeover": f"{by} took over the chat",
         "agent_message": f"{by} replied ({d.get('length', '?')} characters)",
         "released_to_bot": f"{by} handed the chat back to the bot",

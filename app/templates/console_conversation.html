@@ -9,6 +9,13 @@
       <tr><th>Failure reason</th><td><span title="{{ ship.reason_code }}">{{ ship.reason_code | reason_label }}</span> (attempt {{ ship.attempt_no }})</td></tr>
       <tr><th>Courier remark</th><td>{{ ship.courier_remark or "" }}</td></tr>
       <tr><th>Customer</th><td>{{ ship.customer_name or "" }}, phone ending {{ ship.phone_last4 or "?" }}, {{ ship.city or "" }}</td></tr>
+      <tr><th>Brand rules</th><td>
+          {% for action in ["reattempt", "address_update", "prepaid", "rto"] %}
+            <span class="pill {{ 'resolved' if brand_rules.allows(action) else 'closed' }}" title="{{ action }}">
+              {{ "✓" if brand_rules.allows(action) else "✗" }} {{ action_names[action] }}</span>
+          {% endfor %}
+          <br><span class="muted">Slots: {{ brand_rules.slots | join(", ") }} ·
+            {{ "custom rules for " ~ ship.brand if brand_custom else "default rules" }} (app/brand_config.json)</span></td></tr>
       <tr><th>Payment</th><td>{{ ship.payment_mode }} {% if ship.cod_amount %}Rs {{ ship.cod_amount }}{% endif %}</td></tr>
     </table>
   </div>

@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app import replies, rules
+from app import brands, replies, rules
 from app.config import settings
 from app.crypto import decrypt_key
 from app.llm import SLOTS, LanguageModel, LanguageModelUnavailable, Understanding
@@ -72,8 +72,13 @@ class ConversationBrain:
             return []
         convo.language = replies.lang_or_default(ship.preferred_language)
         reason = ship.reason_code if ship.reason_code in KNOWN_REASONS else "CUSTOMER_NOT_REACHABLE"
-        opening = replies.text(f"opening_{reason}", convo.language, name=ship.customer_name or "there",
-                               brand=ship.brand, amount=_money(ship.cod_amount), options=self._options(convo))
+        brand_rules = brands.rules_for(ship.brand)
+        key = f"opening_{reason}"
+        if reason == "COD_NOT_READY" and not brand_rules.allows("prepaid"):
+            key = "opening_COD_NOT_READY_cash_only"  # don't offer what the brand does not allow (G13)
+        opening = replies.text(key, convo.language, name=ship.customer_name or "there",
+                               brand=ship.brand, amount=_money(ship.cod_amount), options=self._options(convo),
+                               slots=replies.format_slots(list(brand_rules.slots), convo.language))
         convo.state = "understanding"
         self._event(convo, "conversation_started", {"reason_code": ship.reason_code, "language": convo.language})
         return self._say(convo, [opening])
@@ -189,6 +194,8 @@ class ConversationBrain:
 
         if intent in DELIVERY_INTENTS and convo.final_outcome:
             return self._block_after_final(convo, intent)
+        if intent in DELIVERY_INTENTS and not self._brand(convo).allows(intent):
+            return self._not_allowed(convo, intent)
         if intent == "reattempt":
             return self._collect_reattempt(convo, details)
         if intent == "address_update":
@@ -210,7 +217,9 @@ class ConversationBrain:
             return self._say(convo, [replies.text("after_final", lang)])
         convo.outcome = convo.outcome or "redirect"
         draft = unmask(u.draft_reply, tokens).strip()
-        if draft and not has_tokens(draft) and not rules.contains_forbidden_promise(draft):
+        # The model's draft does not know the brand's rules, so a restricted brand gets the fixed text.
+        full_rules = self._brand(convo).actions == brands.ALL_ACTIONS and self._brand(convo).slots == brands.ALL_SLOTS
+        if draft and full_rules and not has_tokens(draft) and not rules.contains_forbidden_promise(draft):
             return self._say(convo, [draft])
         return self._say(convo, [replies.text("redirect", lang, brand=ship.brand)])
 
@@ -232,6 +241,8 @@ class ConversationBrain:
                 return self._say(convo, [replies.text(DATE_REFUSAL[verdict], lang, options=self._options(convo))])
         if "day_offset" not in pending:
             return self._say(convo, [replies.text("ask_day", lang, options=self._options(convo))])
+        if "slot" in pending and pending["slot"] not in self._brand(convo).slots:
+            return self._slot_not_offered(convo, pending)
         if "slot" in pending and not self._slot_open(pending):
             return self._slot_started(convo, pending)
         if "slot" not in pending:
@@ -313,6 +324,11 @@ class ConversationBrain:
         intent = pending["intent"]
         if convo.final_outcome:
             return self._block_after_final(convo, intent)
+        # Brand rules are checked again here, so a disallowed write can never happen (G13).
+        if intent in DELIVERY_INTENTS and not self._brand(convo).allows(intent):
+            return self._not_allowed(convo, intent)
+        if intent == "reattempt" and pending.get("slot") not in self._brand(convo).slots:
+            return self._slot_not_offered(convo, pending)
         convo.state = "acting"
         self._event(convo, "readback_confirmed", {"intent": intent, "yes_from": yes_from})
         self._event(convo, "tms_write_attempt", {"intent": intent})
@@ -471,8 +487,34 @@ class ConversationBrain:
         return rules.slot_still_open(day, pending["slot"], self._now())
 
     def _open_slot_names(self, convo: Conversation, pending: dict) -> str:
+        return replies.format_slots(self._offered_slots(convo, pending), convo.language)
+
+    def _offered_slots(self, convo: Conversation, pending: dict) -> list[str]:
+        """The brand's slots (G13); on a chosen day, only those still open (D12)."""
+        allowed = self._brand(convo).slots
+        if "day_offset" not in pending:
+            return list(allowed)
         day = rules.date_for_offset(pending["day_offset"], self._now())
-        return replies.format_slots(open_slots(day, self._now()), convo.language)
+        return [slot for slot in open_slots(day, self._now()) if slot in allowed]
+
+    def _brand(self, convo: Conversation) -> brands.BrandRules:
+        return brands.rules_for(self._shipment(convo).brand)
+
+    def _not_allowed(self, convo: Conversation, intent: str) -> list[str]:
+        """The customer asked for something this brand does not allow: say so politely and offer
+        what is allowed. Only prepaid can be turned off (brands.OPTIONAL_ACTIONS)."""
+        ship = self._shipment(convo)
+        convo.pending, convo.state = None, "understanding"
+        self._event(convo, "action_not_allowed", {"intent": intent, "brand_rule": True})
+        return self._say(convo, [replies.text(f"{intent}_not_allowed", convo.language, brand=ship.brand,
+                                              options=self._options(convo))])
+
+    def _slot_not_offered(self, convo: Conversation, pending: dict) -> list[str]:
+        slot = pending.pop("slot")
+        convo.pending, convo.state = pending, "checking"
+        self._event(convo, "slot_rejected", {"slot": slot, "reason": "brand_rule"})
+        return self._say(convo, [replies.text("slot_not_offered", convo.language, brand=self._shipment(convo).brand,
+                                              slots=self._open_slot_names(convo, pending))])
 
     def _slot_started(self, convo: Conversation, pending: dict) -> list[str]:
         """Today's chosen slot has already started (D12): drop it, offer the open ones or another day."""

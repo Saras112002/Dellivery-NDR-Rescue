@@ -39,10 +39,10 @@ ADDRESS_PARTS = {
 TEXT = {
     # --- Openings, one per NDR reason ---
     "opening_CUSTOMER_NOT_REACHABLE": {
-        "en": "Hi {name}, this is Dellivery. We tried to deliver your {brand} order but couldn't reach you. When should we come again? We can deliver on {options}, in the morning, afternoon or evening.",
-        "hinglish": "Hi {name}, Dellivery se baat kar rahe hain. Aapka {brand} order deliver karne aaye the par aapse contact nahi ho paya. Dobara kab aayein? Hum {options} ko subah, dopahar ya shaam aa sakte hain.",
-        "hi": "नमस्ते {name}, हम Dellivery से हैं। हम आपका {brand} ऑर्डर देने आए थे, पर आपसे संपर्क नहीं हो पाया। हम दोबारा कब आएँ? हम {options} को सुबह, दोपहर या शाम आ सकते हैं।",
-        "ta": "வணக்கம் {name}, நாங்கள் Dellivery. உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய வந்தோம், ஆனால் உங்களைத் தொடர்பு கொள்ள முடியவில்லை. மீண்டும் எப்போது வரலாம்? {options} அன்று காலை, மதியம் அல்லது மாலை வர முடியும்.",
+        "en": "Hi {name}, this is Dellivery. We tried to deliver your {brand} order but couldn't reach you. When should we come again? We can deliver on {options}, in the {slots}.",
+        "hinglish": "Hi {name}, Dellivery se baat kar rahe hain. Aapka {brand} order deliver karne aaye the par aapse contact nahi ho paya. Dobara kab aayein? Hum {options} ko {slots} aa sakte hain.",
+        "hi": "नमस्ते {name}, हम Dellivery से हैं। हम आपका {brand} ऑर्डर देने आए थे, पर आपसे संपर्क नहीं हो पाया। हम दोबारा कब आएँ? हम {options} को {slots} आ सकते हैं।",
+        "ta": "வணக்கம் {name}, நாங்கள் Dellivery. உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய வந்தோம், ஆனால் உங்களைத் தொடர்பு கொள்ள முடியவில்லை. மீண்டும் எப்போது வரலாம்? {options} அன்று {slots} வர முடியும்.",
     },
     "opening_ADDRESS_ISSUE": {
         "en": "Hi {name}, this is Dellivery. Our courier couldn't find your address for your {brand} order. Please send your house or flat number with the street, a nearby landmark, and the 6-digit pincode.",
@@ -51,10 +51,10 @@ TEXT = {
         "ta": "வணக்கம் {name}, நாங்கள் Dellivery. உங்கள் {brand} ஆர்டருக்கு எங்கள் கூரியரால் உங்கள் முகவரியைக் கண்டுபிடிக்க முடியவில்லை. உங்கள் வீடு/பிளாட் எண் மற்றும் தெரு, அருகிலுள்ள அடையாளம், 6 இலக்க பின்கோடு அனுப்பவும்.",
     },
     "opening_FUTURE_DELIVERY_REQUESTED": {
-        "en": "Hi {name}, this is Dellivery. You asked us to deliver your {brand} order later. Which day and time suits you? We can deliver on {options}, in the morning, afternoon or evening.",
-        "hinglish": "Hi {name}, Dellivery se baat kar rahe hain. Aapne {brand} order baad mein deliver karne ko kaha tha. Kaunsa din aur time theek rahega? Hum {options} ko subah, dopahar ya shaam aa sakte hain.",
-        "hi": "नमस्ते {name}, हम Dellivery से हैं। आपने अपना {brand} ऑर्डर बाद में देने को कहा था। कौन सा दिन और समय ठीक रहेगा? हम {options} को सुबह, दोपहर या शाम आ सकते हैं।",
-        "ta": "வணக்கம் {name}, நாங்கள் Dellivery. உங்கள் {brand} ஆர்டரை பின்னர் டெலிவரி செய்யச் சொன்னீர்கள். எந்த நாள், எந்த நேரம் வசதி? {options} அன்று காலை, மதியம் அல்லது மாலை வர முடியும்.",
+        "en": "Hi {name}, this is Dellivery. You asked us to deliver your {brand} order later. Which day and time suits you? We can deliver on {options}, in the {slots}.",
+        "hinglish": "Hi {name}, Dellivery se baat kar rahe hain. Aapne {brand} order baad mein deliver karne ko kaha tha. Kaunsa din aur time theek rahega? Hum {options} ko {slots} aa sakte hain.",
+        "hi": "नमस्ते {name}, हम Dellivery से हैं। आपने अपना {brand} ऑर्डर बाद में देने को कहा था। कौन सा दिन और समय ठीक रहेगा? हम {options} को {slots} आ सकते हैं।",
+        "ta": "வணக்கம் {name}, நாங்கள் Dellivery. உங்கள் {brand} ஆர்டரை பின்னர் டெலிவரி செய்யச் சொன்னீர்கள். எந்த நாள், எந்த நேரம் வசதி? {options} அன்று {slots} வர முடியும்.",
     },
     "opening_CUSTOMER_REFUSED": {
         "en": "Hi {name}, this is Dellivery. Our courier noted that your {brand} order was not accepted. Would you like us to try delivering again, or should we return it to {brand}?",
@@ -67,6 +67,26 @@ TEXT = {
         "hinglish": "Hi {name}, Dellivery se baat kar rahe hain. Aapke {brand} order ke Rs {amount} cash ready nahi the. Hum {options} ko dobara aa sakte hain, ya aap online pay kar sakte hain. Aap kya chahenge?",
         "hi": "नमस्ते {name}, हम Dellivery से हैं। आपके {brand} ऑर्डर के Rs {amount} नकद तैयार नहीं थे। हम {options} को दोबारा आ सकते हैं, या आप ऑनलाइन भुगतान कर सकते हैं। आप क्या चाहेंगे?",
         "ta": "வணக்கம் {name}, நாங்கள் Dellivery. உங்கள் {brand} ஆர்டருக்கான Rs {amount} பணம் தயாராக இல்லை. {options} அன்று மீண்டும் வரலாம், அல்லது ஆன்லைனில் செலுத்தலாம். எது வேண்டும்?",
+    },
+    # Cash not ready, for a brand that does not allow the switch to prepaid (G13): no online offer.
+    "opening_COD_NOT_READY_cash_only": {
+        "en": "Hi {name}, this is Dellivery. The cash payment of Rs {amount} for your {brand} order wasn't ready. We can come again on {options}. Which day suits you?",
+        "hinglish": "Hi {name}, Dellivery se baat kar rahe hain. Aapke {brand} order ke Rs {amount} cash ready nahi the. Hum {options} ko dobara aa sakte hain. Kaunsa din theek rahega?",
+        "hi": "नमस्ते {name}, हम Dellivery से हैं। आपके {brand} ऑर्डर के Rs {amount} नकद तैयार नहीं थे। हम {options} को दोबारा आ सकते हैं। कौन सा दिन ठीक रहेगा?",
+        "ta": "வணக்கம் {name}, நாங்கள் Dellivery. உங்கள் {brand} ஆர்டருக்கான Rs {amount} பணம் தயாராக இல்லை. {options} அன்று மீண்டும் வரலாம். எந்த நாள் வசதி?",
+    },
+    # --- Brand rules (G13) ---
+    "prepaid_not_allowed": {
+        "en": "Sorry, {brand} orders can't be switched to online payment. We can come again on {options} and you can pay in cash then, or we can return the parcel to {brand}. What would you prefer?",
+        "hinglish": "Sorry, {brand} orders ko online payment mein switch nahi kar sakte. Hum {options} ko dobara aa sakte hain aur aap tab cash de sakte hain, ya parcel {brand} ko wapas bhej sakte hain. Aap kya chahenge?",
+        "hi": "माफ़ कीजिए, {brand} के ऑर्डर का भुगतान ऑनलाइन में नहीं बदला जा सकता। हम {options} को दोबारा आ सकते हैं और आप तब नकद दे सकते हैं, या पार्सल {brand} को वापस भेज सकते हैं। आप क्या चाहेंगे?",
+        "ta": "மன்னிக்கவும், {brand} ஆர்டர்களை ஆன்லைன் கட்டணத்திற்கு மாற்ற முடியாது. {options} அன்று மீண்டும் வந்து பணமாகப் பெறலாம், அல்லது பார்சலை {brand}-க்கு திருப்பி அனுப்பலாம். எது வேண்டும்?",
+    },
+    "slot_not_offered": {
+        "en": "Sorry, {brand} deliveries come only in the {slots}. Which suits you?",
+        "hinglish": "Sorry, {brand} ki delivery sirf {slots} mein hoti hai. Kaunsa time theek rahega?",
+        "hi": "माफ़ कीजिए, {brand} की डिलीवरी सिर्फ़ {slots} में होती है। कौन सा समय ठीक रहेगा?",
+        "ta": "மன்னிக்கவும், {brand} டெலிவரி {slots} நேரத்தில் மட்டுமே. எந்த நேரம் வசதி?",
     },
     # --- Questions while collecting details ---
     "ask_day": {
