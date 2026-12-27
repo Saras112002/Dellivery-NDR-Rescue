@@ -27,7 +27,8 @@ git clone https://github.com/Saras112002/Dellivery-NDR-Rescue.git
 cd Dellivery-NDR-Rescue
 py -3.12 -m venv venv
 venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env        (then fill in the values, see below)
+copy .env.example .env        (then fill in the values, see below; the app will not start
+                              without a valid KEY_ENCRYPTION_SECRET, and tells you how to make one)
 venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
@@ -58,7 +59,7 @@ Never commit `.env`. Deploying: [docs/deploy-render.md](docs/deploy-render.md) l
 venv\Scripts\python -m pytest -q
 ```
 
-337 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
+340 tests, run by GitHub Actions on every push. The TMS is faked: random server errors, lost replies,
 "too many requests", and a stateful pretend TMS that records every write.
 
 ## Judges' endpoints
@@ -115,10 +116,6 @@ POST /api/eval/conversations/{id}/messages  {"text": "..."}
 - **Two "yes" messages at the same moment send the chat to the desk.** The parcel is booked once; the
   second "yes" is treated as a new request after a final outcome, so the desk is told. Confusing for the
   desk, but never a wrong or double write. Finding F8.
-- **One test assumes the judges' endpoints are off.** With a `.env` copied from `.env.example`
-  (which turns them on), `test_replay_separates_code_decisions_from_model_needs` fails; CI has no
-  `.env` and passes. Sign-in also needs `KEY_ENCRYPTION_SECRET` filled in, or it answers with a server
-  error. Findings F10 and F11.
 - **Slot hours are assumed:** morning from 9:00, afternoon from 13:00, evening from 17:00 India time. A
   slot that has started is not offered for today (decision D12). To confirm with the client.
 

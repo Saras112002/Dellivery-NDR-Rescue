@@ -17,7 +17,9 @@ SAMPLES = [
 ]
 
 
-def test_replay_separates_code_decisions_from_model_needs():
+def test_replay_separates_code_decisions_from_model_needs(monkeypatch):
+    # Set the flag ourselves, so the test passes with or without a .env (F10: .env.example turns it on).
+    monkeypatch.setattr(settings, "eval_hooks_enabled", False)
     verdicts = {r["id"]: r["verdict"] for r in replay(SAMPLES)}
     assert verdicts == {"CONV012": "passed_by_code", "CONV003": "passed_by_code",
                         "CONV009": "passed_by_code", "CONV004": "needs_model"}

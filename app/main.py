@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 
 from app import chat, console, eval_api, jobs, models  # noqa: F401  (importing models registers the tables on Base)
+from app.crypto import check_secret
 from app.config import settings
 from app.db import Base, engine
 
@@ -17,6 +18,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    check_secret()  # stop now, with how to fix it, rather than a 500 at the first sign-in (F11)
     # Create any missing tables at startup. No migrations: create_all never alters existing tables.
     Base.metadata.create_all(engine)
     scheduler = jobs.start_scheduler() if settings.jobs_enabled else None

@@ -34,6 +34,22 @@ def hash_phone(phone: str, secret: str | None = None) -> str:
     return hmac.new(secret.encode(), digits.encode(), hashlib.sha256).hexdigest()
 
 
+GENERATE_HINT = ('Generate one with: python -c "from cryptography.fernet import Fernet; '
+                 'print(Fernet.generate_key().decode())" and put it in .env as KEY_ENCRYPTION_SECRET=...')
+
+
+def check_secret(secret: str | None = None) -> None:
+    """Called at startup: stop with a clear message if KEY_ENCRYPTION_SECRET is missing or not a
+    valid Fernet key, instead of a server error later at sign-in or at the first stored key."""
+    secret = secret if secret is not None else settings.key_encryption_secret.get_secret_value()
+    if not secret:
+        raise RuntimeError(f"KEY_ENCRYPTION_SECRET is empty. {GENERATE_HINT}")
+    try:
+        Fernet(secret)
+    except (ValueError, TypeError):
+        raise RuntimeError(f"KEY_ENCRYPTION_SECRET is not a valid Fernet key. {GENERATE_HINT}") from None
+
+
 def _fernet(secret: str | None = None) -> Fernet:
     secret = secret if secret is not None else settings.key_encryption_secret.get_secret_value()
     if not secret:

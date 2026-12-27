@@ -61,3 +61,27 @@ def test_phone_fingerprint_ignores_formatting_and_needs_the_secret():
     assert "9876543210" not in hash_phone("9876543210", SECRET)
     with pytest.raises(RuntimeError):
         hash_phone("9876543210", "")
+
+
+# --- Startup check of KEY_ENCRYPTION_SECRET (F11) -----------------------------------------------
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+
+@pytest.mark.parametrize("bad, problem", [("", "is empty"), ("not-a-fernet-key", "not a valid Fernet key")])
+def test_a_missing_or_invalid_secret_stops_startup_with_how_to_fix_it(monkeypatch, bad, problem):
+    from app.config import settings
+    from app.main import app
+    monkeypatch.setattr(settings, "key_encryption_secret", SecretStr(bad))
+    with pytest.raises(RuntimeError) as error:
+        with TestClient(app):  # "with" runs the startup code
+            pass
+    assert problem in str(error.value) and "Fernet.generate_key()" in str(error.value)
+
+
+def test_a_valid_secret_passes_the_check():
+    from cryptography.fernet import Fernet
+    from app.crypto import check_secret
+    check_secret(Fernet.generate_key().decode())  # no error

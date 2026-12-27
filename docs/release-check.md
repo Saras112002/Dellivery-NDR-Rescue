@@ -92,8 +92,8 @@ No P0 found. Nothing was fixed in this run.
 
 | # | Scenario | Expected | Actual | Severity |
 |---|---|---|---|---|
-| F10 | Fresh clone, `copy .env.example .env`, run the tests | All pass | 336 of 337 pass. `test_replay_separates_code_decisions_from_model_needs` expects the judges' endpoints to be off by default, but `.env.example` turns them on (`EVAL_HOOKS_ENABLED=true`). CI passes because it has no `.env` | P1 (test only; the app is fine) |
-| F11 | Fresh clone, sign in with the example values unchanged | A clear message | HTTP 500: `KEY_ENCRYPTION_SECRET` is empty. The README says to fill in the values and `.env.example` gives the command to make the key, but the error does not say so | P2 |
+| F10 | Fresh clone, `copy .env.example .env`, run the tests | All pass | 336 of 337 pass. `test_replay_separates_code_decisions_from_model_needs` expects the judges' endpoints to be off by default, but `.env.example` turns them on (`EVAL_HOOKS_ENABLED=true`). CI passes because it has no `.env` | P1, **fixed 27 Dec**: the test sets the flag itself |
+| F11 | Fresh clone, sign in with the example values unchanged | A clear message | HTTP 500: `KEY_ENCRYPTION_SECRET` is empty. The README says to fill in the values and `.env.example` gives the command to make the key, but the error does not say so | P2, **fixed 27 Dec**: the app now refuses to start with an empty or invalid secret and prints how to generate one |
 | F7 (again) | "kal wala nahi, yesterday bhej dete" | Refuse yesterday | Still takes Monday and asks for the slot. Nothing is written without a read-back and a yes | P2 (now in the README) |
 | F8 (again) | Two "haan" at the same moment | One write | One write; the second "haan" sends the chat to the desk as a blocked write | P2 (now in the README) |
 

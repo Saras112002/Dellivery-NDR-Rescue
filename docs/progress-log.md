@@ -280,3 +280,10 @@ Decisions are in `docs/decisions.md`; TMS findings are in `docs/tms-notes.md`.
 3. The chips wrap onto more lines instead of one sideways-scrolling row.
 4. The Yes chip sends its own label ("हाँ", "ஆம்" or "Yes"), so the customer sees their own language in the chat; all three are already plain-yes words.
 5. Tests: chips per question, and the Yes chip books a re-attempt in Hindi, Tamil and English with no model call; they fail without the fix. 337 pass.
+
+**Release check F10 and F11 fixed (27 Dec)**
+1. F10: the replay test now sets the judges'-endpoints flag itself, so it passes whether or not a `.env` exists (`.env.example` turns the flag on).
+2. F11: at startup the app checks `KEY_ENCRYPTION_SECRET`. If it is empty or not a valid Fernet key, the app stops with a message saying how to generate one, instead of a server error at the first sign-in.
+3. The live app's secret is unaffected (it already encrypts stored keys); my local one passes the check too.
+4. Checked in a fresh clone with `.env` copied from `.env.example` plus a generated secret: 0 test failures.
+5. README: F10 and F11 removed from the known limitations; the setup step says the app needs the secret. 340 tests pass.
